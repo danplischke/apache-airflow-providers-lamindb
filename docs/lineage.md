@@ -247,18 +247,18 @@ The lineage operators and decorators accept these arguments, also through a DAG'
 
 `lamindb_create_branch` (tasks only)
 :   Create `lamindb_branch` if no branch has that name or uid, with the value as its name. Default
-    `False`; not templated, but can come from `default_args`. Needs `lamindb_branch`: without one the
-    DAG fails to parse, and a template that renders empty fails the task. Tracked and `connect=True`
-    tasks of `@task.lamindb_virtualenv` and `@task.lamindb_kubernetes` take it; a `LaminDBFlow`
-    doesn't.
+    `False`; not templated, but can come from `default_args`. Needs `lamindb_branch`: without one
+    the DAG fails to parse, and a template that renders empty fails the task. Tracked and
+    `connect=True` tasks of `@task.lamindb_virtualenv` and `@task.lamindb_kubernetes` take it; a
+    `LaminDBFlow` doesn't.
 
     The branch is created in the task's space: its `lamindb_space`, else (in a `LaminDBFlow`) the
     flow run's, else lamindb's default space; with a description naming the DAG, run and task that
     created it. Spaces are never created: `lamindb_space` must exist. lamindb keeps branch names
     unique regardless of case, so a branch that differs only in case (`Feature-X` for `feature-x`)
-    fails the task instead of being used. Tasks that create the same branch at once end up on one branch: the database lets one
-    create it, and the others use it. If a task can't see the branch another one created (it's in a
-    space the task has no access to), the task fails.
+    fails the task instead of being used. Tasks that create the same branch at once end up on one
+    branch: the database lets one create it, and the others use it. If a task can't see the branch
+    another one created (it's in a space the task has no access to), the task fails.
 
     ```python
     @task.lamindb_virtualenv(lamindb_branch="ot-{{ ds_nodash }}", lamindb_create_branch=True)
