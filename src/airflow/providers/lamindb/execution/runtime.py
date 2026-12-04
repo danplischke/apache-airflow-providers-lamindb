@@ -143,6 +143,13 @@ def _find_branch(ln, branch):
 
 
 def _create_branch(ln, name, space, description):
+    # lamindb keeps branch names unique regardless of case
+    clash = ln.Branch.filter(name__iexact=name).first()
+    if clash is not None:
+        raise ValueError(
+            f"Can't create the LaminDB branch {name!r}: the LaminDB branch {clash.name!r} exists, and "
+            "branch names must differ in more than case. Use its name instead."
+        )
     space_kwargs = {"space": space} if space is not None else {}
     record = ln.Branch(name=name, description=description, **space_kwargs)
     record.save()

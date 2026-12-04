@@ -606,3 +606,12 @@ def test_missing_branch_is_only_created_when_asked(fake_lamindb: MagicMock) -> N
     with pytest.raises(LookupError, match="LaminDB branch 'feature-x' does not exist"):
         runtime.resolve_branch("feature-x")
     assert created == []
+
+
+def test_missing_branch_is_not_created_next_to_one_differing_only_in_case(fake_lamindb: MagicMock) -> None:
+    clash = MagicMock(id=5)
+    clash.name = "Feature-X"
+    created = _branches(fake_lamindb, clash=clash)
+    with pytest.raises(ValueError, match="'feature-x': the LaminDB branch 'Feature-X' exists"):
+        runtime.resolve_branch("feature-x", create=True)
+    assert created == []
