@@ -262,15 +262,18 @@ def finish_flow_run(reference, success, instance=None):
     return flow_run
 
 
-def run_connected(fn, args, kwargs, instance=None, space=None, branch=None):
+def run_connected(
+    fn, args, kwargs, instance=None, space=None, branch=None, create_branch=False, branch_description=None
+):
     """Call ``fn`` connected to ``instance``, without recording anything.
 
     With ``space`` or ``branch``, records ``fn`` saves are created in that space or on that branch
-    by default.
+    by default. With ``create_branch``, a missing ``branch`` is created in ``space`` (see
+    ``resolve_branch``).
     """
     ln = connect(instance)
     ln.context._space = resolve_space(space)
-    ln.context._branch = resolve_branch(branch)
+    ln.context._branch = resolve_branch(branch, create_branch, ln.context._space, branch_description)
     try:
         return fn(*args, **kwargs)
     finally:
@@ -387,6 +390,8 @@ def run_step(
     space=None,
     branch=None,
     fileloc=None,
+    create_branch=False,
+    branch_description=None,
 ):
     """Run ``fn`` as a tracked step, a child of the flow run ``flow_run_reference`` if given.
 
@@ -395,14 +400,15 @@ def run_step(
     (``None``), the step is standalone and finds the transform of the DAG file at ``fileloc`` itself
     (see ``standalone_transform``). ``fn`` gets ``args`` and ``kwargs`` unchanged; see
     ``step_params`` for what is recorded. The step run, and records ``fn`` saves, are in ``space``,
-    else in the flow run's, and on ``branch``, else on the flow run's.
+    else in the flow run's, and on ``branch``, else on the flow run's. With ``create_branch``, a
+    missing ``branch`` is created in ``space``, never in the flow run's (see ``resolve_branch``).
     """
     ln = connect(instance)
     flow_run = require_flow_run(flow_run_reference) if flow_run_reference is not None else None
-    space_record = resolve_space(space)
+    own_space = space_record = resolve_space(space)
     if space_record is None and flow_run is not None and flow_run.space_id not in (None, ALL_SPACE_ID):
         space_record = flow_run.space
-    branch_record = resolve_branch(branch)
+    branch_record = resolve_branch(branch, create_branch, own_space, branch_description)
     if branch_record is None and flow_run is not None and flow_run.branch_id not in (None, MAIN_BRANCH_ID):
         branch_record = flow_run.branch
     track_kwargs = {

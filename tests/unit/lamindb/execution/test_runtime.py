@@ -647,3 +647,60 @@ def test_other_errors_creating_a_branch_are_raised(fake_lamindb: MagicMock) -> N
     _branches(fake_lamindb, save_error=PermissionError("read-only"))
     with pytest.raises(PermissionError, match="read-only"):
         runtime.resolve_branch("feature-x", create=True)
+
+
+@pytest.mark.parametrize("step_space", [None, "lab"])
+def test_step_creates_its_missing_branch_in_its_own_space(fake_lamindb: MagicMock, step_space) -> None:
+    fake_lamindb.flow_run = MagicMock(space_id=2, branch_id=runtime.MAIN_BRANCH_ID)
+    lab = fake_lamindb.Space.filter.return_value.one_or_none.return_value
+    created = _branches(fake_lamindb)
+    runs = _recorded_runs(fake_lamindb)
+    seen = []
+
+    runtime.run_step(
+        lambda: seen.append(fake_lamindb.context._branch),
+        (),
+        {},
+        "my_dag/run_1",
+        "",
+        space=step_space,
+        branch="feature-x",
+        create_branch=True,
+        branch_description="for my_dag",
+    )
+
+    # never in the flow run's space: only the task's own, else lamindb's default
+    expected = {"name": "feature-x", "description": "for my_dag"} | ({"space": lab} if step_space else {})
+    fake_lamindb.Branch.assert_called_once_with(**expected)
+    assert runs[0].branch is created[0]
+    assert seen == created
+
+
+def test_step_does_not_create_its_branch_unless_asked(fake_lamindb: MagicMock) -> None:
+    fake_lamindb.flow_run = MagicMock()
+    _branches(fake_lamindb)
+    with pytest.raises(LookupError, match="'feature-x' does not exist"):
+        runtime.run_step(lambda: None, (), {}, "my_dag/run_1", "", branch="feature-x")
+    fake_lamindb.track.assert_not_called()
+
+
+@pytest.mark.parametrize("space", [None, "lab"])
+def test_connected_function_creates_its_missing_branch(fake_lamindb: MagicMock, space) -> None:
+    lab = fake_lamindb.Space.filter.return_value.one_or_none.return_value
+    created = _branches(fake_lamindb)
+    seen = []
+
+    runtime.run_connected(
+        lambda: seen.append(fake_lamindb.context._branch),
+        (),
+        {},
+        space=space,
+        branch="feature-x",
+        create_branch=True,
+        branch_description="for my_dag",
+    )
+
+    expected = {"name": "feature-x", "description": "for my_dag"} | ({"space": lab} if space else {})
+    fake_lamindb.Branch.assert_called_once_with(**expected)
+    assert seen == created
+    assert fake_lamindb.context._branch is None
