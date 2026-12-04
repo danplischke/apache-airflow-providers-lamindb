@@ -118,17 +118,34 @@ def resolve_space(space):
     return record
 
 
-def resolve_branch(branch):
-    """Return the ``Branch`` named (or with the uid) ``branch``; ``None`` for no branch."""
+def resolve_branch(branch, create=False, space=None, description=None):
+    """Return the ``Branch`` named (or with the uid) ``branch``; ``None`` for no branch.
+
+    With ``create``, a missing branch is created with ``branch`` as its name and ``description``, in
+    the ``Space`` record ``space``, else in lamindb's default space. Spaces are never created.
+    """
     import lamindb as ln
 
     if branch is None:
         return None
-    record = ln.Branch.filter(ln.Q(name=branch) | ln.Q(uid=branch)).one_or_none()
+    record = _find_branch(ln, branch)
+    if record is None and create:
+        record = _create_branch(ln, branch, space, description)
     if record is None:
         raise LookupError(f"LaminDB branch {branch!r} does not exist, or you have no access to it.")
     if record.id < MAIN_BRANCH_ID:
         raise ValueError(f"Runs can't be recorded on the LaminDB {record.name!r} branch.")
+    return record
+
+
+def _find_branch(ln, branch):
+    return ln.Branch.filter(ln.Q(name=branch) | ln.Q(uid=branch)).one_or_none()
+
+
+def _create_branch(ln, name, space, description):
+    space_kwargs = {"space": space} if space is not None else {}
+    record = ln.Branch(name=name, description=description, **space_kwargs)
+    record.save()
     return record
 
 
