@@ -129,7 +129,7 @@ class RemoteLaminDBStepMixin:
         are on; defaults to the flow run's branch. The DAG file's transform stays on the branch
         lamindb finds it on. With ``connect=True``, the branch records the function saves are on.
     :param lamindb_create_branch: create ``lamindb_branch`` if no branch has that name or uid, with it
-        as the name, in ``lamindb_space`` (never the flow run's), else lamindb's default space. Needs
+        as the name, in ``lamindb_space``, else the flow run's, else lamindb's default space. Needs
         ``lamindb_branch``; fails if a branch with the name in another case exists. Spaces are
         never created.
     :param lamindb_space: name or uid of the space the step run, and records the function saves,

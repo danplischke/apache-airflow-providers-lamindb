@@ -414,7 +414,7 @@ def test_flow_steps_and_their_records_are_on_the_branch(dag_module, run_id, feat
     assert ln.Run.filter(uid=flow_run.uid).one().status == "completed"
 
 
-def test_steps_create_their_missing_branch_in_their_own_space(dag_module, run_id, lab_space):
+def test_steps_create_their_missing_branch_in_their_space(dag_module, run_id, lab_space):
     import lamindb as ln
 
     from airflow.providers.lamindb.execution import runtime
@@ -438,7 +438,7 @@ def test_steps_create_their_missing_branch_in_their_own_space(dag_module, run_id
         branch_description="for the integration test",
     )
     created = ln.Branch.get(name=branch)
-    assert created.space_id == runtime.ALL_SPACE_ID  # not the flow run's space
+    assert created.space == lab_space  # the flow run's, as the step run's
     assert created.description == "for the integration test"
     assert ln.Record.filter(uid=uid).one().branch == created
 

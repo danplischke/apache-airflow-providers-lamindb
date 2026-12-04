@@ -649,10 +649,16 @@ def test_other_errors_creating_a_branch_are_raised(fake_lamindb: MagicMock) -> N
         runtime.resolve_branch("feature-x", create=True)
 
 
-@pytest.mark.parametrize("step_space", [None, "lab"])
-def test_step_creates_its_missing_branch_in_its_own_space(fake_lamindb: MagicMock, step_space) -> None:
-    fake_lamindb.flow_run = MagicMock(space_id=2, branch_id=runtime.MAIN_BRANCH_ID)
-    lab = fake_lamindb.Space.filter.return_value.one_or_none.return_value
+@pytest.mark.parametrize(
+    ("step_space", "flow_space_id", "expected_space"),
+    [("lab", 2, "lab"), (None, 2, "flow"), (None, runtime.ALL_SPACE_ID, None)],
+)
+def test_step_creates_its_missing_branch_in_its_space(
+    fake_lamindb: MagicMock, step_space, flow_space_id, expected_space
+) -> None:
+    fake_lamindb.flow_run = MagicMock(space_id=flow_space_id, branch_id=runtime.MAIN_BRANCH_ID)
+    spaces = {"lab": fake_lamindb.Space.filter.return_value.one_or_none.return_value}
+    spaces["flow"] = fake_lamindb.flow_run.space
     created = _branches(fake_lamindb)
     runs = _recorded_runs(fake_lamindb)
     seen = []
@@ -669,8 +675,10 @@ def test_step_creates_its_missing_branch_in_its_own_space(fake_lamindb: MagicMoc
         branch_description="for my_dag",
     )
 
-    # never in the flow run's space: only the task's own, else lamindb's default
-    expected = {"name": "feature-x", "description": "for my_dag"} | ({"space": lab} if step_space else {})
+    # the step run's space: the task's own, else the flow run's, else lamindb's default
+    expected = {"name": "feature-x", "description": "for my_dag"}
+    if expected_space:
+        expected["space"] = spaces[expected_space]
     fake_lamindb.Branch.assert_called_once_with(**expected)
     assert runs[0].branch is created[0]
     assert seen == created

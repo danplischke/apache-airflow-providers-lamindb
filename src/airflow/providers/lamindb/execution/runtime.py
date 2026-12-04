@@ -401,14 +401,14 @@ def run_step(
     (see ``standalone_transform``). ``fn`` gets ``args`` and ``kwargs`` unchanged; see
     ``step_params`` for what is recorded. The step run, and records ``fn`` saves, are in ``space``,
     else in the flow run's, and on ``branch``, else on the flow run's. With ``create_branch``, a
-    missing ``branch`` is created in ``space``, never in the flow run's (see ``resolve_branch``).
+    missing ``branch`` is created in the step run's space (see ``resolve_branch``).
     """
     ln = connect(instance)
     flow_run = require_flow_run(flow_run_reference) if flow_run_reference is not None else None
-    own_space = space_record = resolve_space(space)
+    space_record = resolve_space(space)
     if space_record is None and flow_run is not None and flow_run.space_id not in (None, ALL_SPACE_ID):
         space_record = flow_run.space
-    branch_record = resolve_branch(branch, create_branch, own_space, branch_description)
+    branch_record = resolve_branch(branch, create_branch, space_record, branch_description)
     if branch_record is None and flow_run is not None and flow_run.branch_id not in (None, MAIN_BRANCH_ID):
         branch_record = flow_run.branch
     track_kwargs = {

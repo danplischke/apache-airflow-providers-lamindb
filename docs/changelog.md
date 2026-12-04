@@ -4,7 +4,7 @@
 
 - `@task.lamindb_virtualenv` and `@task.lamindb_kubernetes` take `lamindb_create_branch`: with it,
   tracked and `connect=True` tasks create a missing `lamindb_branch` in their `lamindb_space`, else
-  lamindb's default space. It needs `lamindb_branch`; spaces are never created. See
+  their flow run's (in a `LaminDBFlow`), else lamindb's default space. It needs `lamindb_branch`; spaces are never created. See
   [lineage](lineage.md).
 - `execution.config`: `instance`, `space` and `branch` move to the new `LaminDBTargetConfig`, which
   `FlowStartConfig` now extends instead of `ConnectedStepConfig`. `ConnectedStepConfig` (and

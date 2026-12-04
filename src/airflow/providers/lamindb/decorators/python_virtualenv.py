@@ -94,7 +94,8 @@ def lamindb_virtualenv_task(
     - ``lamindb_branch``: name or uid of the branch for the step run and the records the
       function saves; defaults to the flow run's branch. Templated.
     - ``lamindb_create_branch``: create ``lamindb_branch`` if it doesn't exist, in
-      ``lamindb_space``, else lamindb's default space. Default ``False``; needs ``lamindb_branch``.
+      ``lamindb_space``, else the flow run's, else lamindb's default space. Default ``False``; needs
+      ``lamindb_branch``.
     - ``lamindb_version``: version of ``lamindb`` added to ``requirements`` unless
       you list lamindb yourself, 2.8.1 or newer; defaults to the instance's version on
       LaminHub (with a connection), else the latest. Templated, e.g. per mapped task.

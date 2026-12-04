@@ -72,8 +72,8 @@ def lamindb_kubernetes_task(
     ``lamindb_instance`` (instance slug; overrides the connection's), ``lamindb_space``
     and ``lamindb_branch`` (space and branch of the step run and the records it saves; default to
     the flow run's, if the step is in a ``LaminDBFlow``; all four templated),
-    ``lamindb_create_branch`` (create a missing ``lamindb_branch`` in ``lamindb_space``, else
-    lamindb's default space),
+    ``lamindb_create_branch`` (create a missing ``lamindb_branch`` in ``lamindb_space``, else the
+    flow run's, else lamindb's default space),
     ``track`` (record the call in LaminDB; with
     ``False`` it runs exactly as under ``@task.kubernetes``), ``connect`` (with ``track=False``,
     still connect the pod to the instance, without recording anything), ``lamindb_setup`` (a
