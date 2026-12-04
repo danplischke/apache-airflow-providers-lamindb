@@ -152,7 +152,18 @@ def _create_branch(ln, name, space, description):
         )
     space_kwargs = {"space": space} if space is not None else {}
     record = ln.Branch(name=name, description=description, **space_kwargs)
-    record.save()
+    try:
+        record.save()
+    except Exception as error:
+        # another task created it in the meantime; the unique index on the lower-cased name keeps
+        # a single one, so no lock is needed
+        existing = _find_branch(ln, name)
+        if existing is not None:
+            return existing
+        # Django's, which this module can't import
+        if type(error).__name__ == "IntegrityError":
+            raise LookupError(f"LaminDB branch {name!r} exists, but you have no access to it.") from error
+        raise
     return record
 
 

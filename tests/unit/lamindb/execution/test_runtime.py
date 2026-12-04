@@ -557,10 +557,13 @@ def test_run_connected_sets_the_default_branch_while_the_function_runs(fake_lami
     assert fake_lamindb.context._branch is None
 
 
-def _branches(fake_lamindb: MagicMock, existing=None, clash=None) -> list[MagicMock]:
+def _branches(
+    fake_lamindb: MagicMock, existing=None, clash=None, save_error=None, concurrent=None
+) -> list[MagicMock]:
     """Fake ``ln.Branch``: ``existing`` is found by name or uid, ``clash`` by its name in any case.
 
-    Returns the branches created, which are found once saved.
+    Returns the branches created, which are found once saved. With ``save_error``, saving fails with
+    it, and ``concurrent`` is found afterwards: the branch another task created in the meantime.
     """
     found = {"exact": existing, "iexact": clash}
     created: list[MagicMock] = []
@@ -573,6 +576,13 @@ def _branches(fake_lamindb: MagicMock, existing=None, clash=None) -> list[MagicM
         record = MagicMock(id=7)
         record.configure_mock(**kwargs)
         record.save.side_effect = lambda: found.update(exact=record, iexact=record)
+        if save_error is not None:
+
+            def fail() -> None:
+                found.update(exact=concurrent)
+                raise save_error
+
+            record.save.side_effect = fail
         created.append(record)
         return record
 
@@ -615,3 +625,25 @@ def test_missing_branch_is_not_created_next_to_one_differing_only_in_case(fake_l
     with pytest.raises(ValueError, match="'feature-x': the LaminDB branch 'Feature-X' exists"):
         runtime.resolve_branch("feature-x", create=True)
     assert created == []
+
+
+class IntegrityError(Exception):
+    """Stands for Django's, which lamindb raises when the database rejects a duplicate."""
+
+
+def test_branch_created_concurrently_by_another_task_is_used(fake_lamindb: MagicMock) -> None:
+    other = MagicMock(id=8)
+    _branches(fake_lamindb, save_error=IntegrityError("unique_branch_name_lower"), concurrent=other)
+    assert runtime.resolve_branch("feature-x", create=True) is other
+
+
+def test_branch_created_concurrently_out_of_reach_fails(fake_lamindb: MagicMock) -> None:
+    _branches(fake_lamindb, save_error=IntegrityError("unique_branch_name_lower"))
+    with pytest.raises(LookupError, match="LaminDB branch 'feature-x' exists, but you have no access to it"):
+        runtime.resolve_branch("feature-x", create=True)
+
+
+def test_other_errors_creating_a_branch_are_raised(fake_lamindb: MagicMock) -> None:
+    _branches(fake_lamindb, save_error=PermissionError("read-only"))
+    with pytest.raises(PermissionError, match="read-only"):
+        runtime.resolve_branch("feature-x", create=True)
