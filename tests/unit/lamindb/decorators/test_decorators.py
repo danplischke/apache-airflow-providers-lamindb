@@ -1452,3 +1452,20 @@ def test_mapped_pod_steps_join_a_scope() -> None:
     assert init.downstream_task_ids == {"load", "lamindb_flow_finish"}
     assert init.lamindb_instance == "owner/name"
     assert built.get_task("load").partial_kwargs["lamindb_scope"] == ""
+
+
+@pytest.mark.parametrize("decorator", ["lamindb_virtualenv", "lamindb_kubernetes"])
+def test_creating_a_missing_branch_needs_one_when_the_dag_is_parsed(decorator) -> None:
+    with pytest.raises(ValueError, match="lamindb_create_branch needs lamindb_branch"):
+        _single_task(getattr(task, decorator)(lamindb_create_branch=True), step)
+
+
+@pytest.mark.parametrize("decorator", ["lamindb_virtualenv", "lamindb_kubernetes"])
+def test_lamindb_create_branch_from_default_args_reaches_steps(decorator) -> None:
+    @dag(default_args={"lamindb_branch": "feature-x", "lamindb_create_branch": True})
+    def test_dag():
+        getattr(task, decorator)(step)()
+
+    built = test_dag().get_task("step")
+    assert built.lamindb_create_branch is True
+    assert "lamindb_create_branch" not in built.template_fields

@@ -39,6 +39,7 @@ def _lamindb_kubernetes_decorated_operator_class() -> type:
             lamindb_instance: str | None = None,
             lamindb_space: str | None = None,
             lamindb_branch: str | None = None,
+            lamindb_create_branch: bool = False,
             lamindb_setup: LaminDBSetup | None = None,
             lamindb_exclude_params: Sequence[str] = (),
             lamindb_exclude_templated: ExcludeTemplated = "secrets",
@@ -49,6 +50,7 @@ def _lamindb_kubernetes_decorated_operator_class() -> type:
                 lamindb_instance=lamindb_instance,
                 lamindb_space=lamindb_space,
                 lamindb_branch=lamindb_branch,
+                lamindb_create_branch=lamindb_create_branch,
                 lamindb_setup=lamindb_setup,
                 lamindb_exclude_params=lamindb_exclude_params,
                 lamindb_exclude_templated=lamindb_exclude_templated,
@@ -70,6 +72,8 @@ def lamindb_kubernetes_task(
     ``lamindb_instance`` (instance slug; overrides the connection's), ``lamindb_space``
     and ``lamindb_branch`` (space and branch of the step run and the records it saves; default to
     the flow run's, if the step is in a ``LaminDBFlow``; all four templated),
+    ``lamindb_create_branch`` (create a missing ``lamindb_branch`` in ``lamindb_space``, else
+    lamindb's default space),
     ``track`` (record the call in LaminDB; with
     ``False`` it runs exactly as under ``@task.kubernetes``), ``connect`` (with ``track=False``,
     still connect the pod to the instance, without recording anything), ``lamindb_setup`` (a
