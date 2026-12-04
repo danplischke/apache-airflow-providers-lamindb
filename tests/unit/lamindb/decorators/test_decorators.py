@@ -699,7 +699,10 @@ def test_task_lamindb_kubernetes_connect_only_uses_the_pod_credentials(
     with patch.object(type(op).__mro__[2], "execute", fake_pod_execute):
         op.execute(make_context())
 
-    config = "**{'instance': 'owner/name', 'space': None, 'branch': None}"
+    config = (
+        "**{'instance': 'owner/name', 'space': None, 'branch': None, "
+        "'create_branch': False, 'branch_description': None}"
+    )
     assert f"run_connected(_lamindb_airflow_user_fn, args, kwargs, {config})" in seen["source"]
     assert "api-key" not in repr(seen)
 
@@ -1469,3 +1472,72 @@ def test_lamindb_create_branch_from_default_args_reaches_steps(decorator) -> Non
     built = test_dag().get_task("step")
     assert built.lamindb_create_branch is True
     assert "lamindb_create_branch" not in built.template_fields
+
+
+def _missing_branch(fake_lamindb: MagicMock) -> MagicMock:
+    """No branch is found; returns the one ``ln.Branch(...)`` creates."""
+    lookup = fake_lamindb.Branch.filter.return_value
+    lookup.one_or_none.return_value = lookup.first.return_value = None
+    fake_lamindb.Branch.return_value.id = 7
+    return fake_lamindb.Branch.return_value
+
+
+BRANCH_DESCRIPTION = "Created by Airflow (apache-airflow-providers-lamindb) for my_dag/run_1/step"
+
+
+def test_step_creates_its_missing_branch(fake_lamindb: MagicMock, make_context, lamindb_connection) -> None:
+    created = _missing_branch(fake_lamindb)
+    op = _single_task(task.lamindb_virtualenv(lamindb_branch="feature-x", lamindb_create_branch=True), step)
+
+    _execute_in_fake_venv(op, make_context())
+
+    fake_lamindb.Branch.assert_called_once_with(name="feature-x", description=BRANCH_DESCRIPTION)
+    created.save.assert_called_once()
+    fake_lamindb.track.assert_called_once()
+
+
+def test_connect_only_step_creates_its_missing_branch(
+    fake_lamindb: MagicMock, make_context, lamindb_connection
+) -> None:
+    created = _missing_branch(fake_lamindb)
+    lab = fake_lamindb.Space.filter.return_value.one_or_none.return_value
+    op = _single_task(
+        task.lamindb_virtualenv(
+            track=False,
+            connect=True,
+            lamindb_space="lab",
+            lamindb_branch="feature-x",
+            lamindb_create_branch=True,
+        ),
+        step,
+    )
+
+    _execute_connected(op, make_context())
+
+    fake_lamindb.Branch.assert_called_once_with(name="feature-x", description=BRANCH_DESCRIPTION, space=lab)
+    created.save.assert_called_once()
+
+
+def test_step_without_create_branch_does_not_create_it(
+    fake_lamindb: MagicMock, make_context, lamindb_connection
+) -> None:
+    _missing_branch(fake_lamindb)
+    op = _single_task(task.lamindb_virtualenv(lamindb_branch="feature-x"), step)
+    with pytest.raises(LookupError, match="'feature-x' does not exist"):
+        _execute_in_fake_venv(op, make_context())
+    fake_lamindb.Branch.assert_not_called()
+
+
+def test_creating_a_branch_rendered_empty_fails_before_anything_runs(
+    fake_lamindb: MagicMock, make_context, lamindb_connection
+) -> None:
+    op = _single_task(
+        task.lamindb_virtualenv(lamindb_branch="{{ params.branch }}", lamindb_create_branch=True), step
+    )
+    context = make_context()
+    context["params"] = {"branch": " "}
+    op.render_template_fields(context)
+
+    with pytest.raises(ValueError, match="lamindb_create_branch needs lamindb_branch"):
+        _execute_in_fake_venv(op, context)
+    fake_lamindb.connect.assert_not_called()

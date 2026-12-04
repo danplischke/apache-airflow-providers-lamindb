@@ -11,6 +11,7 @@ from airflow.exceptions import AirflowException
 from airflow.providers.lamindb.execution.config import ConnectedStepConfig, TrackedStepConfig
 from airflow.providers.lamindb.execution.dag_run import (
     context_flow_run_reference,
+    dag_and_run_id,
     dag_source,
     task_instance_reference,
 )
@@ -225,6 +226,25 @@ class RemoteLaminDBStepMixin:
     def _lamindb_space(self) -> str | None:
         return space_name(self.lamindb_space)
 
+    def _lamindb_branch_kwargs(self, context: Any) -> dict[str, Any]:
+        """The branch, and whether and how to create it, as the runtime takes them."""
+        branch = space_name(self.lamindb_branch)
+        if not self.lamindb_create_branch:
+            return {"branch": branch}
+        if branch is None:
+            raise ValueError(
+                "lamindb_create_branch needs lamindb_branch: the name of the branch to create, "
+                f"but it rendered empty for task {self.task_id!r}."  # type: ignore[attr-defined]
+            )
+        dag_id, run_id = dag_and_run_id(context)
+        return {
+            "branch": branch,
+            "create_branch": True,
+            "branch_description": (
+                f"Created by Airflow (apache-airflow-providers-lamindb) for {dag_id}/{run_id}/{self.task_id}"  # type: ignore[attr-defined]
+            ),
+        }
+
     @contextmanager
     def _lamindb_environment(self, remote: RemoteLaminDB, context: Any) -> Iterator[None]:
         """Prepare the remote environment; pods bring lamindb, credentials and environment in their spec."""
@@ -233,6 +253,7 @@ class RemoteLaminDBStepMixin:
     def execute(self, context: Any) -> Any:
         if not self.track and not self.connect:
             return super().execute(context)  # type: ignore[misc]
+        branch_kwargs = self._lamindb_branch_kwargs(context)
         remote = RemoteLaminDB.resolve(self.lamindb_conn_id, self.lamindb_instance, self.lamindb_cache_dir)
         if self.track:
             scope = self.lamindb_scope
@@ -247,7 +268,7 @@ class RemoteLaminDBStepMixin:
                 instance=remote.instance,
                 exclude_params=self._lamindb_exclude_params(),
                 space=self._lamindb_space(),
-                branch=space_name(self.lamindb_branch),
+                **branch_kwargs,
             ).model_dump()
         else:
             # not recorded, so it may connect to any instance
@@ -255,7 +276,7 @@ class RemoteLaminDBStepMixin:
             self._lamindb_remote = ConnectedStepConfig(
                 instance=remote.instance,
                 space=self._lamindb_space(),
-                branch=space_name(self.lamindb_branch),
+                **branch_kwargs,
             ).model_dump()
         try:
             with self._lamindb_environment(remote, context):

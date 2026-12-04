@@ -82,7 +82,7 @@
 
 ::: airflow.providers.lamindb.execution.config
     options:
-      members: [FlowRunParameters, ConnectedStepConfig, TrackedStepConfig, FlowStartConfig, FlowFinishConfig]
+      members: [FlowRunParameters, LaminDBTargetConfig, ConnectedStepConfig, TrackedStepConfig, FlowStartConfig, FlowFinishConfig]
       toc_label: execution.config
 
 ::: airflow.providers.lamindb.client.filters
