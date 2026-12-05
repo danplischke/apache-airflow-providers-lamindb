@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.4
 
 - The LaminHub client uses [httpx2](https://github.com/pydantic/httpx2) instead of `httpx`: the
   provider depends on `httpx2>=2.0.0`, and `LaminHubClient` raises and retries `httpx2` exceptions.
