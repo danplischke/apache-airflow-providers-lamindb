@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-import httpx
+import httpx2
 from pydantic import ValidationError
 
 from airflow.providers.lamindb import __version__
@@ -57,9 +57,9 @@ MAX_PAGE_SIZE = 200
 _RETRY_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 # a write that may have reached the server is not retried; these errors mean it did not
 _WRITE_RETRY_STATUS_CODES = frozenset({429})
-_WRITE_RETRY_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout)
+_WRITE_RETRY_ERRORS = (httpx2.ConnectError, httpx2.ConnectTimeout)
 _RETRY_POLICY: dict[bool, tuple[type[Exception] | tuple[type[Exception], ...], frozenset[int]]] = {
-    True: (httpx.TransportError, _RETRY_STATUS_CODES),
+    True: (httpx2.TransportError, _RETRY_STATUS_CODES),
     False: (_WRITE_RETRY_ERRORS, _WRITE_RETRY_STATUS_CODES),
 }
 """Errors and status codes retried for idempotent requests (``True``) and writes (``False``)."""
@@ -157,7 +157,7 @@ def _jwt_expiry(token: str) -> float | None:
         return None
 
 
-def _error_detail(response: httpx.Response) -> Any:
+def _error_detail(response: httpx2.Response) -> Any:
     try:
         body = response.json()
     except ValueError:
@@ -200,17 +200,17 @@ class LaminHubClient:
         self._access_token_expiry = 0.0
         self._instance: LaminDBInstance | None = None
         self._schema: InstanceSchemaResponse | None = None
-        self._client: httpx.Client | None = None
-        self._async_client: httpx.AsyncClient | None = None
+        self._client: httpx2.Client | None = None
+        self._async_client: httpx2.AsyncClient | None = None
 
-    def _http(self) -> httpx.Client:
+    def _http(self) -> httpx2.Client:
         if self._client is None:
-            self._client = httpx.Client(timeout=self.timeout, headers={"User-Agent": _USER_AGENT})
+            self._client = httpx2.Client(timeout=self.timeout, headers={"User-Agent": _USER_AGENT})
         return self._client
 
-    def _async_http(self) -> httpx.AsyncClient:
+    def _async_http(self) -> httpx2.AsyncClient:
         if self._async_client is None:
-            self._async_client = httpx.AsyncClient(timeout=self.timeout, headers={"User-Agent": _USER_AGENT})
+            self._async_client = httpx2.AsyncClient(timeout=self.timeout, headers={"User-Agent": _USER_AGENT})
         return self._async_client
 
     def close(self) -> None:
@@ -237,7 +237,7 @@ class LaminHubClient:
         self._access_token_expiry = _jwt_expiry(token) or time.time() + _DEFAULT_TOKEN_LIFETIME
         return token
 
-    def _backoff(self, attempt: int, response: httpx.Response | None = None) -> float:
+    def _backoff(self, attempt: int, response: httpx2.Response | None = None) -> float:
         if response is not None and (retry_after := response.headers.get("Retry-After")):
             try:
                 return min(float(retry_after), _MAX_RETRY_DELAY)
@@ -246,7 +246,7 @@ class LaminHubClient:
         return min(self.retry_backoff * 2**attempt, _MAX_RETRY_DELAY)
 
     @staticmethod
-    def _parse_response(response: httpx.Response, method: str, url: str) -> Any:
+    def _parse_response(response: httpx2.Response, method: str, url: str) -> Any:
         if response.is_error:
             detail = _error_detail(response)
             raise LaminDBApiError(
@@ -279,7 +279,7 @@ class LaminHubClient:
                 headers["Authorization"] = f"Bearer {token}"
             try:
                 response = client.request(method, url, params=params, json=json, headers=headers)
-            except httpx.TransportError as err:
+            except httpx2.TransportError as err:
                 if not isinstance(err, retry_errors) or attempt >= self.retries:
                     raise LaminDBApiError(
                         f"LaminHub API request {method} {url} failed: {err}", transient=True
@@ -317,7 +317,7 @@ class LaminHubClient:
                 headers["Authorization"] = f"Bearer {token}"
             try:
                 response = await client.request(method, url, params=params, json=json, headers=headers)
-            except httpx.TransportError as err:
+            except httpx2.TransportError as err:
                 if not isinstance(err, retry_errors) or attempt >= self.retries:
                     raise LaminDBApiError(
                         f"LaminHub API request {method} {url} failed: {err}", transient=True

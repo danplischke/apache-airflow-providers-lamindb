@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.4
+
+- The LaminHub client uses [httpx2](https://github.com/pydantic/httpx2) instead of `httpx`: the
+  provider depends on `httpx2>=2.0.0`, and `LaminHubClient` raises and retries `httpx2` exceptions.
+- **Breaking:** the package requires Python `>=3.11,<3.15`; Python 3.10 is no longer supported, as
+  httpx2 dropped it.
+
 ## 0.0.3
 
 - `@task.lamindb_virtualenv` and `@task.lamindb_kubernetes` take `lamindb_create_branch`: with it,

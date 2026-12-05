@@ -93,8 +93,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # mypy checks against the oldest supported Python; dependencies resolved for newer
-      # Pythons (e.g. numpy) ship stubs with syntax that mypy rejects for 3.10.
-      PYTHON_VERSION_MIN: "3.10"
+      # Pythons (e.g. numpy) ship stubs with syntax that mypy rejects for 3.11.
+      PYTHON_VERSION_MIN: "3.11"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — https://github.com/actions/checkout/releases/tag/v7.0.1
 
@@ -121,8 +121,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        # requires-python is >=3.10, so the oldest supported version is exercised too.
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        # requires-python is >=3.11, so the oldest supported version is exercised too.
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
         include:
           # Airflow does not support Windows, so macOS is the only extra platform.
           - os: macos-latest
@@ -182,7 +182,7 @@ jobs:
           uv venv --python 3.12
           uv pip install "apache-airflow==${AIRFLOW_VERSION}" apache-airflow-providers-standard \
             apache-airflow-providers-cncf-kubernetes apache-airflow-providers-common-compat \
-            pytest pytest-asyncio respx pyyaml jsonschema \
+            httpx2 pytest pytest-asyncio respx pytest-httpx2 pyyaml jsonschema \
             -c "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.12.txt"
           uv pip install --no-deps -e .
 
@@ -193,7 +193,7 @@ jobs:
         run: .venv/bin/python -m pytest tests/unit -v
 
   lowest-direct:
-    name: Lowest direct dependencies (Python 3.10)
+    name: Lowest direct dependencies (Python 3.11)
     needs: [changes]
     if: needs.changes.outputs.unit == 'true'
     runs-on: ubuntu-latest
@@ -203,13 +203,13 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0 — https://github.com/actions/setup-python/releases/tag/v7.0.0
         with:
-          python-version: "3.10"
+          python-version: "3.11"
 
       - name: Install uv
         uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0 — https://github.com/astral-sh/setup-uv/releases/tag/v10.3.0
 
       - name: Install the lowest allowed versions
-        run: uv sync --resolution lowest-direct --group dev --python 3.10
+        run: uv sync --resolution lowest-direct --group dev --python 3.11
 
       - name: Show the installed versions
         run: uv pip list

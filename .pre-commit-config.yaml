@@ -30,8 +30,8 @@ repos:
         types_or: [python, pyi]
       - id: mypy
         name: mypy
-        # Python 3.10 like CI, in its own environment so .venv is left alone
-        entry: env UV_PROJECT_ENVIRONMENT=.cache/py310 uv run --quiet --python 3.10 --group dev mypy
+        # Python 3.11 like CI, in its own environment so .venv is left alone
+        entry: env UV_PROJECT_ENVIRONMENT=.cache/py311 uv run --quiet --python 3.11 --group dev mypy
         language: system
         files: ^src/
         pass_filenames: false

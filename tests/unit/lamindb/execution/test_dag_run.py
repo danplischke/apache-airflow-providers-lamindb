@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -20,7 +20,7 @@ def test_flow_run_parameters_validate_the_fixed_envelope(make_context) -> None:
 
 def test_flow_run_parameters_preserve_metadata_and_dynamic_conf(make_context) -> None:
     context = make_context()
-    logical_date = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    logical_date = datetime(2026, 1, 1, tzinfo=UTC)
     context["dag_run"].logical_date = logical_date
     context["dag_run"].conf = {"nested": {"values": [None, True, 1, "x"]}}
     assert dag_run.flow_run_params(context) == {

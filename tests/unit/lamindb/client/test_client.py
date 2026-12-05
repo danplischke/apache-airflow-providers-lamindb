@@ -14,7 +14,7 @@ async def test_client_works_without_an_airflow_connection():
     client = LaminHubClient(
         LaminHubConfig(hub_api_url=HUB, api_key="key", owner="owner", name="name"), retry_backoff=0
     )
-    with respx.mock(assert_all_called=False) as router:
+    with respx.mock(using="httpcore2", assert_all_called=False) as router:
         token = router.post(f"{HUB}/account/jwt").mock(
             return_value=httpx.Response(200, json={"accessToken": make_jwt(time.time() + 3600)})
         )

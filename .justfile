@@ -25,10 +25,10 @@ lint: && typecheck
     uv run ruff check {{ src }}
     uv run ruff format {{ src }} --check
 
-# mypy on Python 3.10, as the CI does; in .cache/py310 so .venv is left alone
+# mypy on Python 3.11, as the CI does; in .cache/py311 so .venv is left alone
 [group('development')]
 typecheck:
-    UV_PROJECT_ENVIRONMENT=.cache/py310 uv run --quiet --python 3.10 --group dev mypy
+    UV_PROJECT_ENVIRONMENT=.cache/py311 uv run --quiet --python 3.11 --group dev mypy
 
 [group('development')]
 chore: format lint
@@ -85,14 +85,14 @@ test-compat *versions:
         export VIRTUAL_ENV="$venv"
         uv pip install --quiet "apache-airflow==$v" apache-airflow-providers-standard \
             apache-airflow-providers-cncf-kubernetes apache-airflow-providers-common-compat \
-            pytest pytest-asyncio respx pyyaml jsonschema \
+            httpx2 pytest pytest-asyncio respx pytest-httpx2 pyyaml jsonschema \
             -c "https://raw.githubusercontent.com/apache/airflow/constraints-$v/constraints-3.12.txt"
         uv pip install --quiet --no-deps -e .
         uv pip check
         "$venv/bin/python" -m pytest tests/unit -q
     done
 
-# Unit tests with every direct dependency at its lowest allowed version on Python 3.10, as the lowest-direct job does
+# Unit tests with every direct dependency at its lowest allowed version on Python 3.11, as the lowest-direct job does
 [group('test')]
 test-lowest *args:
     #!/usr/bin/env sh
@@ -101,7 +101,7 @@ test-lowest *args:
     mkdir -p "$copy"
     rsync -a --delete --exclude .git --exclude .venv --exclude .cache --exclude .lamin --exclude .airflow --exclude site ./ "$copy/"
     cd "$copy"
-    uv sync --quiet --resolution lowest-direct --group dev --python 3.10
+    uv sync --quiet --resolution lowest-direct --group dev --python 3.11
     uv run --no-sync pytest tests/unit -q {{ args }}
 
 [group('test')]
