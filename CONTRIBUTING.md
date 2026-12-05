@@ -20,7 +20,7 @@ DAGs in `tests/system/lamindb` are included in the docs, so keep them readable.
 | Recipe | What it runs |
 | --- | --- |
 | `just format` | `ruff format` and `ruff check --fix` |
-| `just lint` | ruff and mypy; mypy runs on Python 3.10 in `.cache/py310`, so `.venv` is left alone |
+| `just lint` | ruff and mypy; mypy runs on Python 3.11 in `.cache/py311`, so `.venv` is left alone |
 | `just test` | unit tests; lamindb and the LaminHub API are faked, e.g. `just test -k filters` |
 | `just test-integration` | the shipped sources against a throwaway local lamindb instance |
 | `just test-system` | the example DAGs through `dag.test()`: Airflow's task runner and real virtualenvs |

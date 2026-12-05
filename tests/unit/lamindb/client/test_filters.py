@@ -155,7 +155,7 @@ def test_matches_filter_errors(expression, message):
         (F(ArtifactField.KIND).is_in([ArtifactKind.MODEL]), {"kind": {"in": ["model"]}}),
         (F(RunField.STATUS_CODE) == RunStatus.COMPLETED, {"_status_code": {"eq": 0}}),
         (
-            F(ArtifactField.CREATED_AT) >= datetime.datetime(2025, 1, 2, 3, 4, tzinfo=datetime.timezone.utc),
+            F(ArtifactField.CREATED_AT) >= datetime.datetime(2025, 1, 2, 3, 4, tzinfo=datetime.UTC),
             {"created_at": {"gte": "2025-01-02T03:04:00+00:00"}},
         ),
         (F(ArtifactField.CREATED_AT) < datetime.date(2025, 1, 2), {"created_at": {"lt": "2025-01-02"}}),

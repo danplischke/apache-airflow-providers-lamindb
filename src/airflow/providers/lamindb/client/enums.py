@@ -9,7 +9,7 @@ Plain strings work for every field, including fields of other schema modules suc
 from __future__ import annotations
 
 from collections.abc import Iterable
-from enum import Enum, IntEnum
+from enum import Enum, IntEnum, StrEnum
 from typing import Any
 
 
@@ -18,14 +18,7 @@ def plain_value(value: Any) -> Any:
     return value.value if isinstance(value, Enum) else value
 
 
-class _StrEnum(str, Enum):
-    """A ``str`` enum that formats as its value (like [`enum.StrEnum`][], which needs Python 3.11)."""
-
-    def __str__(self) -> str:
-        return str(self.value)
-
-
-class LaminDBRegistry(_StrEnum):
+class LaminDBRegistry(StrEnum):
     """Registries (``module.model``) to pass as ``registry`` to sensors, triggers and the hook."""
 
     ARTIFACT = "core.artifact"
@@ -59,7 +52,7 @@ class LaminDBRegistry(_StrEnum):
     BIONTY_TISSUE = "bionty.tissue"
 
 
-class FilterOperator(_StrEnum):
+class FilterOperator(StrEnum):
     """Operators of LaminHub REST filters, see https://docs.lamin.ai/rest."""
 
     EQ = "eq"
@@ -105,7 +98,7 @@ class FilterOperator(_StrEnum):
         return self.value.startswith("count_")
 
 
-class ArtifactKind(_StrEnum):
+class ArtifactKind(StrEnum):
     """Values of [`ArtifactField.KIND`][]."""
 
     DATASET = "dataset"
@@ -121,7 +114,7 @@ INTERNAL_ARTIFACT_KINDS: tuple[str, ...] = (ArtifactKind.LAMINDB_RUN.value, Arti
 """Artifact kinds LaminDB uses internally (run logs, environments, configs)."""
 
 
-class TransformKind(_StrEnum):
+class TransformKind(StrEnum):
     """Values of [`TransformField.KIND`][]."""
 
     PIPELINE = "pipeline"
@@ -141,7 +134,7 @@ class RunStatus(IntEnum):
     ABORTED = 2
 
 
-class RegistryField(_StrEnum):
+class RegistryField(StrEnum):
     """
     Base class of the registry field enums.
 

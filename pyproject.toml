@@ -23,14 +23,13 @@ classifiers = [
     "Intended Audience :: System Administrators",
     "Framework :: Apache Airflow",
     "Framework :: Apache Airflow :: Provider",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Topic :: System :: Monitoring",
 ]
-requires-python = ">=3.10,<3.15"
+requires-python = ">=3.11,<3.15"
 
 dependencies = [
     # asset_state_store for event triggers was added in Airflow 3.3.0
@@ -70,7 +69,7 @@ docs = [
     "mkdocstrings-python>=2.0",
     # formats the signatures in the API reference
     "ruff>=0.11",
-    "zensical>=0.0.69; python_version >= '3.11'",
+    "zensical>=0.0.69",
 ]
 
 [project.urls]
@@ -115,7 +114,7 @@ filterwarnings = [
 
 [tool.ruff]
 line-length = 110
-target-version = "py310"
+target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -126,8 +125,9 @@ ignore = ["RUF012", "TC003"]
 # pkgutil-style namespace packages must contain only the __path__ line
 "src/airflow/__init__.py" = ["I002"]
 "src/airflow/providers/__init__.py" = ["I002"]
-# shipped as source to virtualenvs and pods; only stdlib and lamindb imports allowed
-"src/airflow/providers/lamindb/execution/runtime.py" = ["I002"]
+# shipped as source to virtualenvs and pods; only stdlib and lamindb imports allowed, and
+# it may run on a remote Python older than 3.11, which has no datetime.UTC
+"src/airflow/providers/lamindb/execution/runtime.py" = ["I002", "UP017"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["airflow.providers.lamindb", "unit"]
@@ -137,7 +137,7 @@ required-imports = ["from __future__ import annotations"]
 exempt-modules = ["typing", "typing_extensions"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 files = ["src"]
 namespace_packages = true
 explicit_package_bases = true
