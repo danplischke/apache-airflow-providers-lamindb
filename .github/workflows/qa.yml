@@ -182,7 +182,7 @@ jobs:
           uv venv --python 3.12
           uv pip install "apache-airflow==${AIRFLOW_VERSION}" apache-airflow-providers-standard \
             apache-airflow-providers-cncf-kubernetes apache-airflow-providers-common-compat \
-            pytest pytest-asyncio respx pyyaml jsonschema \
+            pytest pytest-asyncio respx pytest-httpx2 pyyaml jsonschema \
             -c "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.12.txt"
           uv pip install --no-deps -e .
 

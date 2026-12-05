@@ -221,7 +221,7 @@ def test_instance_lamindb_version_reuses_the_resolved_connection(connection) -> 
     settings_url = f"{DEFAULT_HUB_API_URL}/instances/owner/name/settings"
     settings = {"id": "abc", "api_url": "https://api.example.com", "lamindb_version": "2.11.0"}
     with (
-        respx.mock() as router,
+        respx.mock(using="httpcore2") as router,
         patch.object(LaminDBHook, "get_connection", wraps=LaminDBHook.get_connection) as get_connection,
     ):
         router.post(f"{DEFAULT_HUB_API_URL}/account/jwt").respond(json={"accessToken": "token"})
@@ -232,7 +232,7 @@ def test_instance_lamindb_version_reuses_the_resolved_connection(connection) -> 
 
 def test_instance_lamindb_version_rejects_older_instances(connection) -> None:
     settings = {"id": "abc", "api_url": "https://api.example.com", "lamindb_version": "2.8.0"}
-    with respx.mock() as router:
+    with respx.mock(using="httpcore2") as router:
         router.post(f"{DEFAULT_HUB_API_URL}/account/jwt").respond(json={"accessToken": "token"})
         router.get(f"{DEFAULT_HUB_API_URL}/instances/owner/name/settings").respond(json=settings)
         # not the "install the latest" fallback of lookup errors
@@ -241,7 +241,7 @@ def test_instance_lamindb_version_rejects_older_instances(connection) -> None:
 
 
 def test_instance_lamindb_version_falls_back_to_latest(connection, caplog) -> None:
-    with respx.mock() as router:
+    with respx.mock(using="httpcore2") as router:
         router.post(f"{DEFAULT_HUB_API_URL}/account/jwt").respond(json={"accessToken": "token"})
         router.get(f"{DEFAULT_HUB_API_URL}/instances/owner/name/settings").respond(404)
         assert RemoteLaminDB.resolve("lamindb_test", None).instance_lamindb_version() is None

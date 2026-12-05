@@ -25,7 +25,7 @@ state store that the event triggers use to resume after restarts.
 |---|---|
 | `apache-airflow` | `>=3.3.0` |
 | `apache-airflow-providers-standard` | `>=1.15.0` |
-| `httpx` | `>=0.27.0` |
+| `httpx2` | `>=2.0.0` |
 | `packaging` | `>=22` |
 
 The worker doesn't need the `lamindb` Python package. The triggers, sensors and hook talk to the

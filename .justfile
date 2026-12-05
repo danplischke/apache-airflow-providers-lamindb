@@ -85,7 +85,7 @@ test-compat *versions:
         export VIRTUAL_ENV="$venv"
         uv pip install --quiet "apache-airflow==$v" apache-airflow-providers-standard \
             apache-airflow-providers-cncf-kubernetes apache-airflow-providers-common-compat \
-            pytest pytest-asyncio respx pyyaml jsonschema \
+            pytest pytest-asyncio respx pytest-httpx2 pyyaml jsonschema \
             -c "https://raw.githubusercontent.com/apache/airflow/constraints-$v/constraints-3.12.txt"
         uv pip install --quiet --no-deps -e .
         uv pip check

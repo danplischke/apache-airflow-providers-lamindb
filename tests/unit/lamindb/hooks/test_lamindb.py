@@ -5,6 +5,7 @@ import json
 import time
 
 import httpx
+import httpx2
 import pytest
 import respx
 from airflow.sdk import Connection
@@ -73,7 +74,7 @@ def hook(connection):
 
 @pytest.fixture
 def mock_api():
-    with respx.mock(assert_all_called=False) as router:
+    with respx.mock(using="httpcore2", assert_all_called=False) as router:
         router.post(f"{HUB}/account/jwt").mock(
             return_value=httpx.Response(200, json={"accessToken": make_jwt(time.time() + 3600)})
         )
@@ -312,7 +313,7 @@ class TestRetries:
 
     def test_retries_transport_errors(self, hook, mock_api):
         route = mock_api.get(f"{HUB}/instances/owner/name/settings").mock(
-            side_effect=[httpx.ConnectError("boom"), httpx.Response(200, json=SETTINGS)]
+            side_effect=[httpx2.ConnectError("boom"), httpx.Response(200, json=SETTINGS)]
         )
         assert hook.get_instance().id == INSTANCE_ID
         assert route.call_count == 2
@@ -637,7 +638,7 @@ class TestWrites:
             hook.insert_records("core.ulabel", [{"name": "treated"}])
 
     @pytest.mark.parametrize(
-        "failure", [httpx.Response(503), httpx.Response(500), httpx.ReadTimeout("slow")], ids=str
+        "failure", [httpx.Response(503), httpx.Response(500), httpx2.ReadTimeout("slow")], ids=str
     )
     def test_inserts_are_not_retried_once_they_may_have_reached_laminhub(self, hook, mock_api, failure):
         route = mock_api.put(f"{RECORDS_URL}/core/ulabel").mock(
@@ -647,7 +648,7 @@ class TestWrites:
             hook.insert_records("core.ulabel", [{"name": "treated"}])
         assert route.call_count == 1
 
-    @pytest.mark.parametrize("failure", [httpx.Response(429), httpx.ConnectError("refused")], ids=str)
+    @pytest.mark.parametrize("failure", [httpx.Response(429), httpx2.ConnectError("refused")], ids=str)
     def test_inserts_are_retried_when_laminhub_did_not_process_them(self, hook, mock_api, failure):
         route = mock_api.put(f"{RECORDS_URL}/core/ulabel").mock(
             side_effect=[failure, httpx.Response(200, json=[{"id": 1}])]
@@ -749,7 +750,7 @@ class TestAsync:
 
     async def test_async_error(self, connection, mock_api):
         hook = LaminDBHook("lamindb_test", retry_backoff=0, retries=0)
-        mock_api.get(f"{HUB}/instances/owner/name/settings").mock(side_effect=httpx.ReadTimeout("slow"))
+        mock_api.get(f"{HUB}/instances/owner/name/settings").mock(side_effect=httpx2.ReadTimeout("slow"))
         with pytest.raises(LaminDBApiError, match="slow") as err:
             await hook.aget_instance()
         assert err.value.transient  # a network error
