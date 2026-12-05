@@ -28,12 +28,19 @@ class FlowRunParameters(_ExecutionModel):
         return str(value) if value is not None else None
 
 
-class ConnectedStepConfig(_ExecutionModel):
-    """Connection context for an untracked remote callable."""
+class LaminDBTargetConfig(_ExecutionModel):
+    """The instance a remote runtime connects to, and the space and branch it works in."""
 
     instance: str | None = None
     space: str | None = None
     branch: str | None = None
+
+
+class ConnectedStepConfig(LaminDBTargetConfig):
+    """Connection context for an untracked remote callable."""
+
+    create_branch: bool = False
+    branch_description: str | None = None
 
 
 class TrackedStepConfig(ConnectedStepConfig):
@@ -46,7 +53,7 @@ class TrackedStepConfig(ConnectedStepConfig):
     exclude_params: list[str] = Field(default_factory=list)
 
 
-class FlowStartConfig(ConnectedStepConfig):
+class FlowStartConfig(LaminDBTargetConfig):
     """Arguments passed to the remote ``start_flow_run`` runtime."""
 
     reference: str

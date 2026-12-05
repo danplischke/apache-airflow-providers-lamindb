@@ -414,6 +414,46 @@ def test_flow_steps_and_their_records_are_on_the_branch(dag_module, run_id, feat
     assert ln.Run.filter(uid=flow_run.uid).one().status == "completed"
 
 
+def test_steps_create_their_missing_branch_in_their_space(dag_module, run_id, lab_space):
+    import lamindb as ln
+
+    from airflow.providers.lamindb.execution import runtime
+    from airflow.providers.lamindb.execution.dag_run import dag_source
+
+    def save_record(name: str) -> str:
+        return ln.Record(name=name).save().uid
+
+    kwargs = start_flow_run_kwargs(dag_module, run_id)
+    runtime.start_flow_run(**kwargs, space="lab")
+    branch = f"created-{run_id}"
+
+    uid = runtime.run_step(
+        save_record,
+        (f"on-new-branch-{run_id}",),
+        {},
+        kwargs["reference"],
+        dag_source(dag_module.dag),
+        branch=branch,
+        create_branch=True,
+        branch_description="for the integration test",
+    )
+    created = ln.Branch.get(name=branch)
+    assert created.space == lab_space  # the flow run's, as the step run's
+    assert created.description == "for the integration test"
+    assert ln.Record.filter(uid=uid).one().branch == created
+
+    # found, not created again; connect-only functions create theirs in their space
+    runtime.run_connected(save_record, ("x",), {}, branch=branch, create_branch=True)
+    in_lab = f"lab-{run_id}"
+    runtime.run_connected(save_record, ("y",), {}, space="lab", branch=in_lab, create_branch=True)
+    assert ln.Branch.filter(name__iexact=branch).count() == 1
+    assert ln.Branch.get(name=in_lab).space == lab_space
+
+    with pytest.raises(ValueError, match="branch names must differ in more than case"):
+        runtime.run_connected(save_record, ("z",), {}, branch=branch.upper(), create_branch=True)
+    runtime.finish_flow_run(kwargs["reference"], True)
+
+
 @pytest.fixture
 def unique_dag_file(tmp_path, run_id):
     """A DAG file of its own (unique source and name), so tests don't share a transform."""

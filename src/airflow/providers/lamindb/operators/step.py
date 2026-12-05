@@ -5,12 +5,13 @@ from __future__ import annotations
 import inspect
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, NamedTuple
 
 from airflow.exceptions import AirflowException
 from airflow.providers.lamindb.execution.config import ConnectedStepConfig, TrackedStepConfig
 from airflow.providers.lamindb.execution.dag_run import (
     context_flow_run_reference,
+    dag_and_run_id,
     dag_source,
     task_instance_reference,
 )
@@ -116,6 +117,14 @@ def reject_auto_flow(kwargs: dict[str, Any]) -> None:
         )
 
 
+class _BranchTarget(NamedTuple):
+    """The branch a step works on, and whether and how the runtime creates it."""
+
+    branch: str | None
+    create_branch: bool = False
+    description: str | None = None
+
+
 class RemoteLaminDBStepMixin:
     """Track a virtualenv/pod step, standalone or in a flow run, by rewriting the shipped source.
 
@@ -127,6 +136,10 @@ class RemoteLaminDBStepMixin:
     :param lamindb_branch: name or uid of the branch the step run, and records the function saves,
         are on; defaults to the flow run's branch. The DAG file's transform stays on the branch
         lamindb finds it on. With ``connect=True``, the branch records the function saves are on.
+    :param lamindb_create_branch: create ``lamindb_branch`` if no branch has that name or uid, with it
+        as the name, in ``lamindb_space``, else the flow run's, else lamindb's default space. Needs
+        ``lamindb_branch``; fails if a branch with the name in another case exists. Spaces are
+        never created.
     :param lamindb_space: name or uid of the space the step run, and records the function saves,
         are created in; defaults to the flow run's space. With ``connect=True``, the space records
         the function saves are created in.
@@ -161,6 +174,7 @@ class RemoteLaminDBStepMixin:
         lamindb_instance: str | None = None,
         lamindb_space: str | None = None,
         lamindb_branch: str | None = None,
+        lamindb_create_branch: bool = False,
         lamindb_scope: str | None = None,
         track: bool = True,
         connect: bool = False,
@@ -170,11 +184,14 @@ class RemoteLaminDBStepMixin:
         **kwargs: Any,
     ) -> None:
         reject_auto_flow(kwargs)
+        if lamindb_create_branch and not lamindb_branch:
+            raise ValueError("lamindb_create_branch needs lamindb_branch: the name of the branch to create.")
         super().__init__(**kwargs)
         self.lamindb_conn_id = lamindb_conn_id
         self.lamindb_instance = lamindb_instance
         self.lamindb_space = lamindb_space
         self.lamindb_branch = lamindb_branch
+        self.lamindb_create_branch = lamindb_create_branch
         self.track = track
         self.connect = connect
         self.lamindb_setup = lamindb_setup
@@ -217,6 +234,25 @@ class RemoteLaminDBStepMixin:
     def _lamindb_space(self) -> str | None:
         return space_name(self.lamindb_space)
 
+    def _lamindb_branch(self, context: Any) -> _BranchTarget:
+        """The branch, and whether and how to create it."""
+        branch = space_name(self.lamindb_branch)
+        if not self.lamindb_create_branch:
+            return _BranchTarget(branch)
+        if branch is None:
+            raise ValueError(
+                "lamindb_create_branch needs lamindb_branch: the name of the branch to create, "
+                f"but it rendered empty for task {self.task_id!r}."  # type: ignore[attr-defined]
+            )
+        dag_id, run_id = dag_and_run_id(context)
+        return _BranchTarget(
+            branch,
+            create_branch=True,
+            description=(
+                f"Created by Airflow (apache-airflow-providers-lamindb) for {dag_id}/{run_id}/{self.task_id}"  # type: ignore[attr-defined]
+            ),
+        )
+
     @contextmanager
     def _lamindb_environment(self, remote: RemoteLaminDB, context: Any) -> Iterator[None]:
         """Prepare the remote environment; pods bring lamindb, credentials and environment in their spec."""
@@ -225,6 +261,7 @@ class RemoteLaminDBStepMixin:
     def execute(self, context: Any) -> Any:
         if not self.track and not self.connect:
             return super().execute(context)  # type: ignore[misc]
+        target = self._lamindb_branch(context)
         remote = RemoteLaminDB.resolve(self.lamindb_conn_id, self.lamindb_instance, self.lamindb_cache_dir)
         if self.track:
             scope = self.lamindb_scope
@@ -239,7 +276,9 @@ class RemoteLaminDBStepMixin:
                 instance=remote.instance,
                 exclude_params=self._lamindb_exclude_params(),
                 space=self._lamindb_space(),
-                branch=space_name(self.lamindb_branch),
+                branch=target.branch,
+                create_branch=target.create_branch,
+                branch_description=target.description,
             ).model_dump()
         else:
             # not recorded, so it may connect to any instance
@@ -247,7 +286,9 @@ class RemoteLaminDBStepMixin:
             self._lamindb_remote = ConnectedStepConfig(
                 instance=remote.instance,
                 space=self._lamindb_space(),
-                branch=space_name(self.lamindb_branch),
+                branch=target.branch,
+                create_branch=target.create_branch,
+                branch_description=target.description,
             ).model_dump()
         try:
             with self._lamindb_environment(remote, context):

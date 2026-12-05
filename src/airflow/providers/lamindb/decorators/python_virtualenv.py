@@ -45,6 +45,7 @@ class LaminDBVirtualenvDecoratedOperator(RemoteLaminDBStepMixin, _PythonVirtuale
         lamindb_instance: str | None = None,
         lamindb_space: str | None = None,
         lamindb_branch: str | None = None,
+        lamindb_create_branch: bool = False,
         lamindb_setup: LaminDBSetup | None = None,
         lamindb_version: str | None = None,
         lamindb_cache_dir: str | None = None,
@@ -58,6 +59,7 @@ class LaminDBVirtualenvDecoratedOperator(RemoteLaminDBStepMixin, _PythonVirtuale
             lamindb_instance=lamindb_instance,
             lamindb_space=lamindb_space,
             lamindb_branch=lamindb_branch,
+            lamindb_create_branch=lamindb_create_branch,
             lamindb_setup=lamindb_setup,
             lamindb_exclude_params=lamindb_exclude_params,
             lamindb_exclude_templated=lamindb_exclude_templated,
@@ -91,6 +93,9 @@ def lamindb_virtualenv_task(
       function saves; defaults to the flow run's space. Templated.
     - ``lamindb_branch``: name or uid of the branch for the step run and the records the
       function saves; defaults to the flow run's branch. Templated.
+    - ``lamindb_create_branch``: create ``lamindb_branch`` if it doesn't exist, in
+      ``lamindb_space``, else the flow run's, else lamindb's default space. Default ``False``; needs
+      ``lamindb_branch``.
     - ``lamindb_version``: version of ``lamindb`` added to ``requirements`` unless
       you list lamindb yourself, 2.8.1 or newer; defaults to the instance's version on
       LaminHub (with a connection), else the latest. Templated, e.g. per mapped task.
