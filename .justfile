@@ -45,12 +45,12 @@ test *args:
 
 [group('test')]
 test-cov:
-    uv run pytest tests/unit --cov=src/airflow/providers/lamindb --cov-report=term-missing
+    uv run pytest tests/unit --cov=src/airflow/providers/lamin --cov-report=term-missing
 
 # Integration tests against a throwaway local lamindb instance
 [group('test')]
 test-integration *args: _lamin-instance
-    HOME="{{ lamin_home }}" LAMINDB_INTEGRATION_TEST=1 .venv/bin/pytest tests/integration {{ args }}
+    HOME="{{ lamin_home }}" LAMIN_INTEGRATION_TEST=1 .venv/bin/pytest tests/integration {{ args }}
 
 # System tests through dag.test(), with Airflow's task runner and a throwaway lamindb instance
 [group('test')]
@@ -58,9 +58,9 @@ test-system *args: _lamin-instance
     #!/usr/bin/env sh
     set -eu
     export HOME="{{ lamin_home }}" AIRFLOW_HOME="{{ airflow_e2e_home }}" AIRFLOW__CORE__LOAD_EXAMPLES=False
-    export AIRFLOW__CORE__DAGS_FOLDER="$PWD/tests/system/lamindb"
+    export AIRFLOW__CORE__DAGS_FOLDER="$PWD/tests/system/lamin"
     .venv/bin/airflow db migrate > /dev/null
-    LAMINDB_E2E_TEST=1 .venv/bin/pytest tests/system {{ args }}
+    LAMIN_E2E_TEST=1 .venv/bin/pytest tests/system {{ args }}
 
 # HOME is redirected for lamindb only; .venv/bin is called directly so uv keeps its own cache
 _lamin-instance:
@@ -111,12 +111,12 @@ test-all: test test-integration test-system
 [group('test')]
 check: lint test docs-build build smoke
 
-# Airflow at http://localhost:8080 with the DAGs in dev/dags; export AIRFLOW_CONN_LAMINDB_DEFAULT to use a hosted instance
+# Airflow at http://localhost:8080 with the DAGs in dev/dags; export AIRFLOW_CONN_LAMIN_DEFAULT to use a hosted instance
 [group('airflow')]
 standalone: _lamin-instance
     . dev/airflow-env.sh; exec .venv/bin/airflow standalone
 
-# The Airflow CLI against the standalone setup, e.g. `just airflow dags test lamindb_showcase`
+# The Airflow CLI against the standalone setup, e.g. `just airflow dags test lamin_showcase`
 [group('airflow')]
 [positional-arguments]
 airflow *args: _lamin-instance

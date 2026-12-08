@@ -1,4 +1,4 @@
-# LaminDB Triggers: event-driven scheduling
+# Lamin Triggers: event-driven scheduling
 
 The provider's event triggers let DAGs run when something changes in a LaminDB instance, using
 Airflow's [event-driven scheduling](https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/event-scheduling.html):
@@ -17,7 +17,7 @@ of the changed fields. From this, the triggers derive semantic events such as "a
 - **Only hosted instances.** The database write log is a LaminHub feature. Instances that are not
   managed by LaminHub are not supported.
 - **Only lamindb 2.8.1 or newer.** A trigger never polls an instance on an older lamindb: it logs a
-  [`LaminDBVersionError`][airflow.providers.lamindb.exceptions.LaminDBVersionError] and retries with
+  [`LaminVersionError`][airflow.providers.lamin.exceptions.LaminVersionError] and retries with
   backoff, like after any other error, so it starts once the instance is migrated.
 - **Resuming after restarts.** The cursor is stored (see [Where the cursor is stored](#where-the-cursor-is-stored)),
   so a restarted triggerer resumes where it left off. It's only saved when the trigger processed new
@@ -46,8 +46,8 @@ of the changed fields. From this, the triggers derive semantic events such as "a
 
 All event triggers accept:
 
-`lamindb_conn_id`
-:   The [LaminDB connection](connections/lamindb.md) (default `lamindb_default`).
+`lamin_conn_id`
+:   The [LaminDB connection](connections/lamin.md) (default `lamin_default`).
 
 `instance`
 :   Instance `owner/name`; overrides the connection's instance.
@@ -65,7 +65,7 @@ All event triggers accept:
 ## Where the cursor is stored
 
 Pass a trigger a cursor store from
-[`airflow.providers.lamindb.triggers.cursors`][airflow.providers.lamindb.triggers.cursors] as
+[`airflow.providers.lamin.triggers.cursors`][airflow.providers.lamin.triggers.cursors] as
 `cursor_store`. Both take `commit_delay`: the minimum seconds between handing events to Airflow and
 committing the cursor past them (default 5). Longer delays save the cursor less often, but redeliver
 more events after a crash.
@@ -86,7 +86,7 @@ more events after a crash.
     - The connection's API key needs write access to the instance, in the cursor records' space. The
       record type and record are created on the first save.
     - Each save is a database write, so it appears in the instance's history and write log. Triggers
-      for artifacts, branches and other registries never see it. `LaminDBRecordEventTrigger` skips
+      for artifacts, branches and other registries never see it. `LaminRecordEventTrigger` skips
       cursor records in the registry it watches: it doesn't report them, and it doesn't save its cursor
       after a batch of only cursor writes, so triggers never react to each other's saves.
     - The cursor outlives Airflow's metadata database. After restoring an older backup of that
@@ -96,7 +96,7 @@ more events after a crash.
       trigger then starts again from the latest write.
 
 Configure the cursor record with the arguments of
-[`RecordCursorStore`][airflow.providers.lamindb.triggers.cursors.RecordCursorStore], all keyword-only
+[`RecordCursorStore`][airflow.providers.lamin.triggers.cursors.RecordCursorStore], all keyword-only
 and optional:
 
 `registry` (default `core.record`)
@@ -130,9 +130,9 @@ and optional:
 :   Description of the cursor record.
 
 ```python
-from airflow.providers.lamindb.triggers.cursors import RecordCursorStore
+from airflow.providers.lamin.triggers.cursors import RecordCursorStore
 
-LaminDBArtifactEventTrigger(
+LaminArtifactEventTrigger(
     key_prefix="raw/",
     cursor_store=RecordCursorStore(space="Airflow", name="raw-artifacts-watcher", commit_delay=30),
 )
@@ -160,7 +160,7 @@ In a DAG, the payload is available as `event.extra["payload"]`.
 
 ## Artifacts
 
-[`LaminDBArtifactEventTrigger`][airflow.providers.lamindb.triggers.records.LaminDBArtifactEventTrigger]
+[`LaminArtifactEventTrigger`][airflow.providers.lamin.triggers.records.LaminArtifactEventTrigger]
 reports artifacts that are `created`, `updated` or `deleted` (argument `events`, default
 `["created"]`). Filter them with `key`, `key_prefix`, `suffix`, `kind` and a general
 [filter](filters.md).
@@ -171,13 +171,13 @@ reports artifacts that are `created`, `updated` or `deleted` (argument `events`,
 - Artifacts that LaminDB creates internally (run logs, environments) are ignored unless
   `include_internal=True`.
 
-```python title="tests/system/lamindb/example_lamindb_event_scheduling.py"
---8<-- "tests/system/lamindb/example_lamindb_event_scheduling.py:howto_trigger_lamindb_artifact_events"
+```python title="tests/system/lamin/example_lamin_event_scheduling.py"
+--8<-- "tests/system/lamin/example_lamin_event_scheduling.py:howto_trigger_lamin_artifact_events"
 ```
 
 ## Records of any registry
 
-[`LaminDBRecordEventTrigger`][airflow.providers.lamindb.triggers.records.LaminDBRecordEventTrigger]
+[`LaminRecordEventTrigger`][airflow.providers.lamin.triggers.records.LaminRecordEventTrigger]
 watches any registry, e.g. `core.collection`, `core.run`, `core.transform`, `core.record`,
 `core.ulabel` or `bionty.celltype`.
 
@@ -205,22 +205,22 @@ Payload
     `None` for hard deletes), `previous` (the previous values of the changed fields, or the full
     deleted row) and `changed_fields`.
 
-```python title="tests/system/lamindb/example_lamindb_event_scheduling.py"
---8<-- "tests/system/lamindb/example_lamindb_event_scheduling.py:howto_trigger_lamindb_record_events"
+```python title="tests/system/lamin/example_lamin_event_scheduling.py"
+--8<-- "tests/system/lamin/example_lamin_event_scheduling.py:howto_trigger_lamin_record_events"
 ```
 
 ## Branches: status changes, comments and readmes
 
-[`LaminDBBranchStatusEventTrigger`][airflow.providers.lamindb.triggers.branches.LaminDBBranchStatusEventTrigger]
+[`LaminBranchStatusEventTrigger`][airflow.providers.lamin.triggers.branches.LaminBranchStatusEventTrigger]
 reports status changes of branches (Change Requests): `standalone`, `draft`, `review`, `merged` and
 `closed`. Filter with `from_status`, `to_status` and `branch_name` (glob patterns such as
 `"release-*"`). The payload contains `from_status`, `to_status` and the `branch` with its current
 `status`.
 
-[`LaminDBBranchBlockEventTrigger`][airflow.providers.lamindb.triggers.branches.LaminDBBranchBlockEventTrigger]
+[`LaminBranchBlockEventTrigger`][airflow.providers.lamin.triggers.branches.LaminBranchBlockEventTrigger]
 reports new comments and readmes on branches (`kinds`, `branch_name`). The payload contains the
 `kind`, the `block` with its Markdown `content`, and the `branch`.
 
-```python title="tests/system/lamindb/example_lamindb_event_scheduling.py"
---8<-- "tests/system/lamindb/example_lamindb_event_scheduling.py:howto_trigger_lamindb_branch_events"
+```python title="tests/system/lamin/example_lamin_event_scheduling.py"
+--8<-- "tests/system/lamin/example_lamin_event_scheduling.py:howto_trigger_lamin_branch_events"
 ```

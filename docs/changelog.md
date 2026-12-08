@@ -116,7 +116,7 @@ Initial release.
   tasks in `with LaminDBFlow(...):` instead; note that plain Airflow tasks created in the block become
   members too and wait for the flow init. `auto_flow` and `lamindb_scope` in `default_args` fail
   instead of being dropped. The flow operators remain exported as low-level building blocks. See
-  [Migrating to LaminDBFlow](lineage.md#migrating-to-lamindbflow).
+  [Migrating to LaminDBFlow](lineage.md#migrating-to-laminflow).
 - The Kubernetes extra is `[k8s]`; the former `[cncf.kubernetes]` still installs the same provider.
 - `LaminDBHook` and the `lamindb` connection type for the LaminHub REST API, shared by all
   operators, triggers and sensors. It queries and writes records (`insert_records`, `update_record`).

@@ -1,4 +1,4 @@
-# LaminDB Sensors
+# Lamin Sensors
 
 The sensors wait for a condition inside a running DAG. They support `deferrable=True` (or
 `[operators] default_deferrable`), which moves the wait to the triggerer so that no worker slot is
@@ -8,44 +8,44 @@ Network errors, rate limiting (429) and LaminHub server errors (5xx) don't end t
 log them and check again at the next poke, until their `timeout`. Other errors fail the task, for
 example an invalid filter, a missing permission or an instance on lamindb older than 2.8.1.
 
-## LaminDBBranchStatusSensor
+## LaminBranchStatusSensor
 
-[`LaminDBBranchStatusSensor`][airflow.providers.lamindb.sensors.branches.LaminDBBranchStatusSensor]
+[`LaminBranchStatusSensor`][airflow.providers.lamin.sensors.branches.LaminBranchStatusSensor]
 waits until a branch reaches a status (`target_status`, default `merged`), for example until a Change
 Request is merged. If the branch reaches a `failure_status` (default `closed`), the task fails without
 retries. The branch, with its `status`, is returned via XCom.
 
-```python title="tests/system/lamindb/example_lamindb_sensors.py"
---8<-- "tests/system/lamindb/example_lamindb_sensors.py:howto_sensor_lamindb_branch_status"
+```python title="tests/system/lamin/example_lamin_sensors.py"
+--8<-- "tests/system/lamin/example_lamin_sensors.py:howto_sensor_lamin_branch_status"
 ```
 
-## LaminDBRecordSensor
+## LaminRecordSensor
 
-[`LaminDBRecordSensor`][airflow.providers.lamindb.sensors.records.LaminDBRecordSensor] waits until at
+[`LaminRecordSensor`][airflow.providers.lamin.sensors.records.LaminRecordSensor] waits until at
 least `min_count` records of a registry match a [filter](filters.md) on a branch (`branch`, default
 `main`). The matching records are returned via XCom: at most `limit` records, newest first.
 
-```python title="tests/system/lamindb/example_lamindb_sensors.py"
---8<-- "tests/system/lamindb/example_lamindb_sensors.py:howto_sensor_lamindb_record"
+```python title="tests/system/lamin/example_lamin_sensors.py"
+--8<-- "tests/system/lamin/example_lamin_sensors.py:howto_sensor_lamin_record"
 ```
 
 The same filter in the [LaminHub REST](https://docs.lamin.ai/rest) JSON form, parsed with
 `FilterExpression.from_dict`:
 `{"and": [{"transform.key": {"eq": "preprocess.py"}}, {"_status_code": {"eq": 0}}]}`.
 
-## LaminDBArtifactSensor
+## LaminArtifactSensor
 
-[`LaminDBArtifactSensor`][airflow.providers.lamindb.sensors.records.LaminDBArtifactSensor] waits for
+[`LaminArtifactSensor`][airflow.providers.lamin.sensors.records.LaminArtifactSensor] waits for
 artifacts by `key`, `key_prefix`, `suffix` or `kind` (e.g. `ArtifactKind.DATASET`) and an additional
 [filter](filters.md), and ignores artifacts whose upload to storage is still in progress.
 
-```python title="tests/system/lamindb/example_lamindb_sensors.py"
---8<-- "tests/system/lamindb/example_lamindb_sensors.py:howto_sensor_lamindb_artifact"
+```python title="tests/system/lamin/example_lamin_sensors.py"
+--8<-- "tests/system/lamin/example_lamin_sensors.py:howto_sensor_lamin_artifact"
 ```
 
-## LaminDBHook
+## LaminHook
 
-[`LaminDBHook`][airflow.providers.lamindb.hooks.lamindb.LaminDBHook] can be used in tasks to query the
+[`LaminHook`][airflow.providers.lamin.hooks.lamin.LaminHook] can be used in tasks to query the
 LaminHub REST API directly. Every method also has an async variant with an `a` prefix, such as
 `aquery_records`:
 
@@ -60,6 +60,6 @@ LaminHub REST API directly. Every method also has an async variant with an `a` p
   API key needs write access to the instance. Inserts are not retried after errors that may have reached
   LaminHub, so a failed request never creates a record twice.
 
-```python title="tests/system/lamindb/example_lamindb_sensors.py"
---8<-- "tests/system/lamindb/example_lamindb_sensors.py:howto_hook_lamindb"
+```python title="tests/system/lamin/example_lamin_sensors.py"
+--8<-- "tests/system/lamin/example_lamin_sensors.py:howto_hook_lamin"
 ```

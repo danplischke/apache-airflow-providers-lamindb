@@ -1,4 +1,4 @@
-# LaminDB Lineage
+# Lamin Lineage
 
 The lineage decorators record Airflow tasks in LaminDB, so that data created by a DAG can be traced
 back to the task run that created it, and optionally to the DAG run around it:
@@ -7,38 +7,38 @@ back to the task run that created it, and optionally to the DAG run around it:
 |---|---|
 | DAG file | `Transform` (kind `script`, versioned by source hash) |
 | task run, standalone (the default) | `Run` of that transform, `entrypoint=` the function name |
-| `LaminDBFlow` scope in a DAG run | flow `Run` of that transform, `entrypoint=dag_id`, `reference="<dag_id>/<run_id>"` |
+| `LaminFlow` scope in a DAG run | flow `Run` of that transform, `entrypoint=dag_id`, `reference="<dag_id>/<run_id>"` |
 | task run in a scope | `Run` with `initiated_by_run=` the flow run, `entrypoint=` the function name |
 
-A tracked task is **standalone** unless you put it in a [`LaminDBFlow`](#lamindbflow-optional-flow-scope)
+A tracked task is **standalone** unless you put it in a [`LaminFlow`](#laminflow-optional-flow-scope)
 block. Standalone tasks need no flow run; they record the source, parameters, environment and
-outcome of each task run, with a reference to the Airflow task instance. A `LaminDBFlow` block adds a
+outcome of each task run, with a reference to the Airflow task instance. A `LaminFlow` block adds a
 flow run around its tasks, for pipeline-level lineage.
 
-lamindb runs in a virtualenv (`@task.lamindb_virtualenv` and the flow operators) or a Kubernetes pod
-(`@task.lamindb_kubernetes`), never on the worker, so its version doesn't have to fit Airflow's
-dependencies. The tasks connect with the [lamindb connection](connections/lamindb.md) (see
-[LaminDB settings](#lamindb-settings)).
+lamindb runs in a virtualenv (`@task.lamin_virtualenv` and the flow operators) or a Kubernetes pod
+(`@task.lamin_kubernetes`), never on the worker, so its version doesn't have to fit Airflow's
+dependencies. The tasks connect with the [lamin connection](connections/lamin.md) (see
+[Lamin settings](#lamin-settings)).
 
-## @task.lamindb_virtualenv
+## @task.lamin_virtualenv
 
-`@task.lamindb_virtualenv` works like `@task.virtualenv` and accepts all of its arguments. The function
+`@task.lamin_virtualenv` works like `@task.virtualenv` and accepts all of its arguments. The function
 runs in a virtualenv and is tracked by default: lamindb records its parameters and outcome, and
 artifacts the function saves are linked to the task run. Plain Airflow tasks can sit in between and
 exchange XComs with the tracked ones. Each attempt of a task, including retries and every map index,
 is its own run.
 
-```python title="tests/system/lamindb/example_lamindb_lineage.py"
---8<-- "tests/system/lamindb/example_lamindb_lineage.py:howto_decorator_lamindb_virtualenv"
+```python title="tests/system/lamin/example_lamin_lineage.py"
+--8<-- "tests/system/lamin/example_lamin_lineage.py:howto_decorator_lamin_virtualenv"
 ```
 
 lamindb is added to `requirements` when the task runs (see `lamindb_version` under
-[LaminDB settings](#lamindb-settings)), unless you list it yourself.
+[Lamin settings](#lamin-settings)), unless you list it yourself.
 
-## @task.lamindb_kubernetes
+## @task.lamin_kubernetes
 
-`@task.lamindb_kubernetes` works like `@task.kubernetes` and accepts all of its arguments; it needs
-`pip install "apache-airflow-providers-lamindb[k8s]"`. The image must have lamindb 2.8.1 or newer
+`@task.lamin_kubernetes` works like `@task.kubernetes` and accepts all of its arguments; it needs
+`pip install "apache-airflow-providers-lamin[k8s]"`. The image must have lamindb 2.8.1 or newer
 installed, and the pod needs the API key, for example from a Kubernetes secret. The connection only provides the instance,
 because environment variables of a pod are readable in its spec.
 
@@ -46,34 +46,34 @@ because environment variables of a pod are readable in its spec.
 from airflow.providers.cncf.kubernetes.secret import Secret
 
 
-@task.lamindb_kubernetes(
+@task.lamin_kubernetes(
     image="my-registry/pipeline:1.0",  # with lamindb installed
     secrets=[Secret("env", "LAMIN_API_KEY", "lamin", "api-key")],
 )
 def train(dataset_key: str) -> str: ...
 ```
 
-Pod steps are tracked standalone by default too. The lifecycle operators of a `LaminDBFlow` always
+Pod steps are tracked standalone by default too. The lifecycle operators of a `LaminFlow` always
 run in a virtualenv on the worker, also when all the tasks in the scope are pod steps.
 
-## LaminDBFlow: optional flow scope
+## LaminFlow: optional flow scope
 
-[`LaminDBFlow`][airflow.providers.lamindb.flow.LaminDBFlow] is a context manager that groups the
+[`LaminFlow`][airflow.providers.lamin.flow.LaminFlow] is a context manager that groups the
 tracked tasks created inside it under one flow run per DAG run. Import it from the package:
 
 ```python
-from airflow.providers.lamindb import LaminDBFlow
+from airflow.providers.lamin import LaminFlow
 ```
 
-```python title="tests/system/lamindb/example_lamindb_lineage.py"
---8<-- "tests/system/lamindb/example_lamindb_lineage.py:howto_lamindb_flow_scope"
+```python title="tests/system/lamin/example_lamin_lineage.py"
+--8<-- "tests/system/lamin/example_lamin_lineage.py:howto_lamin_flow_scope"
 ```
 
-On exit, the block adds a `LaminDBFlowInitOperator` and a `LaminDBFlowFinishOperator` to the DAG, wires
+On exit, the block adds a `LaminFlowInitOperator` and a `LaminFlowFinishOperator` to the DAG, wires
 init upstream of the scope's tasks that have no upstream within the scope, and finish downstream of
 those that have no downstream within it. Init is paired with finish as Airflow's setup and teardown
-(see [the operators](#lamindbflowinitoperator-and-lamindbflowfinishoperator)). An empty block adds
-nothing and warns with `LaminDBFlowWarning`.
+(see [the operators](#laminflowinitoperator-and-laminflowfinishoperator)). An empty block adds
+nothing and warns with `LaminFlowWarning`.
 
 **Membership.** Every task *invocation* created inside the block belongs to the scope: normal calls,
 `.override()`, `.partial()`, `.expand()` and `.expand_kwargs()`, also inside task groups. There is no
@@ -87,25 +87,25 @@ lifecycle tasks are created per index. Two details:
   between init and finish, inside the flow run's lifecycle. Only tracked LaminDB tasks get the flow
   run as parent.
 
-**Configuration.** `LaminDBFlow(**kwargs)` configures both lifecycle operators explicitly: the
+**Configuration.** `LaminFlow(**kwargs)` configures both lifecycle operators explicitly: the
 connection and instance, the lamindb setup, and for the virtualenvs the Python and lamindb version,
 index and environment settings (any argument of the
-[flow operators](#lamindbflowinitoperator-and-lamindbflowfinishoperator)). Nothing is borrowed from the
+[flow operators](#laminflowinitoperator-and-laminflowfinishoperator)). Nothing is borrowed from the
 tasks in the block, and the tasks' own connection, instance and environment settings stay their own;
 the only thing a scoped task takes from its parent is the default branch and space (see
-[LaminDB settings](#lamindb-settings)). Scoped tracking needs its flow run: a task whose parent flow
+[Lamin settings](#lamin-settings)). Scoped tracking needs its flow run: a task whose parent flow
 run doesn't exist fails with an error instead of running standalone.
 
 **Rules.**
 
-- Scopes can't be nested; entering a `LaminDBFlow` inside another one raises an error.
-- One DAG has one default scope, with the task ids `lamindb_flow_init` and `lamindb_flow_finish` and the
+- Scopes can't be nested; entering a `LaminFlow` inside another one raises an error.
+- One DAG has one default scope, with the task ids `lamin_flow_init` and `lamin_flow_finish` and the
   flow run reference `<dag_id>/<run_id>`. More scopes in the same DAG need a stable, explicit
-  `scope_id`: `LaminDBFlow("enrich", ...)`. Such a scope gets task ids of its own and appends its id to
+  `scope_id`: `LaminFlow("enrich", ...)`. Such a scope gets task ids of its own and appends its id to
   the flow run reference, so concurrent scopes and DAG runs never share a flow run. Invalid ids, and
   ids that make the reference too long, raise a clear error; the identity is never truncated.
 - If the block raises, the scope is discarded and the exception propagates: nothing is wired and no
-  lifecycle operators are added. A new `LaminDBFlow` can be used afterwards.
+  lifecycle operators are added. A new `LaminFlow` can be used afterwards.
 - Finish marks the flow run `errored` when a task *of its scope* failed, including a failed map index or
   a failed plain task. It ignores failures of tasks outside the scope, and sibling scopes don't affect
   each other.
@@ -113,21 +113,21 @@ run doesn't exist fails with an error instead of running standalone.
 ```python
 with DAG("pipeline"):
     raw = extract()  # standalone
-    with LaminDBFlow():  # default scope
+    with LaminFlow():  # default scope
         curate(raw)  # in the scope's flow run; raw itself is not
-    with LaminDBFlow("enrich", lamindb_version="2.11"):  # sibling scope: explicit id
+    with LaminFlow("enrich", lamindb_version="2.11"):  # sibling scope: explicit id
         enrich(extract.override(task_id="extract_again")())
 ```
 
-## LaminDBFlowInitOperator and LaminDBFlowFinishOperator
+## LaminFlowInitOperator and LaminFlowFinishOperator
 
-These are the operators that `LaminDBFlow` adds, and they stay exported for advanced use.
-[`LaminDBFlowInitOperator`][airflow.providers.lamindb.operators.flow.LaminDBFlowInitOperator] starts
+These are the operators that `LaminFlow` adds, and they stay exported for advanced use.
+[`LaminFlowInitOperator`][airflow.providers.lamin.operators.flow.LaminFlowInitOperator] starts
 a flow run: it calls `ln.track()` on the DAG file in a virtualenv and tags the run with the DAG run.
 Retrying it restarts the same run instead of creating a second one. It returns the flow run uid.
 
-[`LaminDBFlowFinishOperator`][airflow.providers.lamindb.operators.flow.LaminDBFlowFinishOperator]
-closes the flow run as `completed`, or `errored` if a task failed. In a `LaminDBFlow` that means a task
+[`LaminFlowFinishOperator`][airflow.providers.lamin.operators.flow.LaminFlowFinishOperator]
+closes the flow run as `completed`, or `errored` if a task failed. In a `LaminFlow` that means a task
 of the scope; see the rules above.
 
 Init is an Airflow *setup* task and finish a *teardown* task. Finish therefore runs after the scope's
@@ -140,20 +140,20 @@ Both accept every `PythonVirtualenvOperator` argument except `python_callable`, 
 
 Used directly, with `with init >> finish:`, they are only Airflow's setup/teardown context: they do
 **not** make tracked tasks their children. A tracked task is standalone unless it was created inside a
-`LaminDBFlow`, however init and finish are wired around it. A finish operator you declare yourself keeps
+`LaminFlow`, however init and finish are wired around it. A finish operator you declare yourself keeps
 looking at the DAG run's other tasks; the scope's finish only looks at its own members.
 
-```python title="tests/system/lamindb/example_lamindb_lineage.py"
---8<-- "tests/system/lamindb/example_lamindb_lineage.py:howto_operator_lamindb_flow"
+```python title="tests/system/lamin/example_lamin_lineage.py"
+--8<-- "tests/system/lamin/example_lamin_lineage.py:howto_operator_lamin_flow"
 ```
 
 ## Mapped tasks
 
 Mapped tasks (`.expand()`, `.expand_kwargs()`) are tracked standalone like any other, and join a
-`LaminDBFlow` when they are created inside it; `.partial()` and `.override()` work as usual.
+`LaminFlow` when they are created inside it; `.partial()` and `.override()` work as usual.
 
-```python title="tests/system/lamindb/example_lamindb_lineage.py"
---8<-- "tests/system/lamindb/example_lamindb_lineage.py:howto_lamindb_mapped_steps"
+```python title="tests/system/lamin/example_lamin_lineage.py"
+--8<-- "tests/system/lamin/example_lamin_lineage.py:howto_lamin_mapped_steps"
 ```
 
 - Each map index is its own run. In a scope, finish waits for all of them, and marks the flow run
@@ -163,29 +163,29 @@ Mapped tasks (`.expand()`, `.expand_kwargs()`) are tracked standalone like any o
 A scoped task looks the flow run up by its DAG run (and scope), so no XCom plumbing is needed. A
 scoped task whose flow init has not run fails with a clear error.
 
-## Migrating to LaminDBFlow
+## Migrating to LaminFlow
 
 Tracked tasks used to need a flow run, found through the DAG's flow operators. They no longer attach
 to flow operators implicitly, and `auto_flow` is removed.
 
 | Before | Now |
 |---|---|
-| `@task.lamindb_virtualenv(auto_flow=True)` | Drop it: the task is tracked standalone. For a flow run around tasks, create them inside `with LaminDBFlow(...):`. |
-| `with LaminDBFlowInitOperator() >> LaminDBFlowFinishOperator():` around the steps | `with LaminDBFlow(...):` around the steps. |
+| `@task.lamin_virtualenv(auto_flow=True)` | Drop it: the task is tracked standalone. For a flow run around tasks, create them inside `with LaminFlow(...):`. |
+| `with LaminFlowInitOperator() >> LaminFlowFinishOperator():` around the steps | `with LaminFlow(...):` around the steps. |
 | `scope.add_task(mapped)` | Remove it: mapped invocations created inside the block join. |
-| Flow settings (`lamindb_conn_id`, `lamindb_version`, ...) copied from the first step | Pass them to `LaminDBFlow(...)`. |
-| `default_args={"auto_flow": True}` | Remove it, and create the tasks inside `with LaminDBFlow(...):`. |
+| Flow settings (`lamin_conn_id`, `lamindb_version`, ...) copied from the first step | Pass them to `LaminFlow(...)`. |
+| `default_args={"auto_flow": True}` | Remove it, and create the tasks inside `with LaminFlow(...):`. |
 
 What fails, and what only warns:
 
-- `auto_flow` fails with a `TypeError` that points at `LaminDBFlow`, also when it comes from the
+- `auto_flow` fails with a `TypeError` that points at `LaminFlow`, also when it comes from the
   `default_args` of a DAG or task group. A mapped task with `auto_flow` in its `default_args` fails when
   Airflow unmaps it at run time, since that's when its arguments are known.
-- `lamindb_scope` in `default_args` fails with a `TypeError`: it would make every tracked task a member
+- `lamin_scope` in `default_args` fails with a `TypeError`: it would make every tracked task a member
   of a flow run.
-- A `LaminDBFlowInitOperator` or `LaminDBFlowFinishOperator` created outside a `LaminDBFlow` warns with
-  `LaminDBFlowWarning` when the DAG is parsed. Such DAGs keep running, but their steps are recorded as
-  standalone runs, without a parent flow run, until you switch to `LaminDBFlow`.
+- A `LaminFlowInitOperator` or `LaminFlowFinishOperator` created outside a `LaminFlow` warns with
+  `LaminFlowWarning` when the DAG is parsed. Such DAGs keep running, but their steps are recorded as
+  standalone runs, without a parent flow run, until you switch to `LaminFlow`.
 
 **Behaviour changes when you switch.** Every task created in the block becomes a member, not only the
 tracked ones: plain Airflow tasks and `track=False` tasks in it now wait for the flow init, and a failure
@@ -193,34 +193,34 @@ of one of them marks the flow run `errored`. Create tasks that should stay indep
 outside the block. Tracked tasks in the block need their flow run: one whose flow init didn't run fails
 instead of running standalone.
 
-## LaminDB settings
+## Lamin settings
 
 The lineage operators and decorators accept these arguments, also through a DAG's `default_args`:
 
-`lamindb_conn_id` (default `lamindb_default`)
-:   The [connection](connections/lamindb.md) with the Lamin API key and the instance. Virtualenvs get
+`lamin_conn_id` (default `lamin_default`)
+:   The [connection](connections/lamin.md) with the Lamin API key and the instance. Virtualenvs get
     the API key as `LAMIN_API_KEY` and a temporary, empty `LAMIN_SETTINGS_DIR`, so lamindb never reads
     the worker's `~/.lamin`. Both are set only while the task runs and are never rendered; explicit
     `env_vars` of a task take precedence. Pods only get the instance. A task fails if its connection
     does not exist; there is no fallback to lamindb's own configuration.
 
     `None` uses lamindb's own configuration (`LAMIN_API_KEY`, `~/.lamin`) instead, for example for
-    instances that aren't hosted on LaminHub, or for `@task.lamindb_kubernetes` steps whose pods bring their
-    own credentials. Then also pass `lamindb_instance` or set `LAMIN_CURRENT_INSTANCE`: the virtualenv
-    runs outside your project directory. A `LaminDBFlow` takes its own `lamindb_conn_id`, which is not
+    instances that aren't hosted on LaminHub, or for `@task.lamin_kubernetes` steps whose pods bring their
+    own credentials. Then also pass `lamin_instance` or set `LAMIN_CURRENT_INSTANCE`: the virtualenv
+    runs outside your project directory. A `LaminFlow` takes its own `lamin_conn_id`, which is not
     borrowed from the tasks in it; with `None` its lifecycle operators use the worker's lamindb
     configuration in their virtualenv.
 
-`lamindb_instance`
+`lamin_instance`
 :   The instance slug `owner/name`; overrides the connection's.
 
-`lamindb_space`
+`lamin_space`
 :   The name or uid of a [space](https://docs.lamin.ai/permissions) to record in, instead of
     lamindb's default. Templated; an empty rendered value means the default. On the flow init
     operator, it's the space of the flow run, and of the DAG file's transform when that is first
     recorded; a transform keeps its space when later flow runs are in another one. Tasks in a
-    `LaminDBFlow` default to their flow run's space, and so do the records their function saves, unless
-    the task sets its own `lamindb_space`. Standalone tasks use lamindb's default space unless they set
+    `LaminFlow` default to their flow run's space, and so do the records their function saves, unless
+    the task sets its own `lamin_space`. Standalone tasks use lamindb's default space unless they set
     one. With `connect=True`, it's the space of the records the function saves. An unknown
     space, or one you have no access to, fails the task before anything is recorded; there is no
     fallback to the default space. A retried flow init keeps its run's space and fails if it's given
@@ -230,38 +230,38 @@ The lineage operators and decorators accept these arguments, also through a DAG'
     another space than its flow run needs access to both, and artifacts saved in a space need a
     storage location in it (see lamindb's `NoStorageLocationForSpace`).
 
-`lamindb_branch`
+`lamin_branch`
 :   The name or uid of a [branch](https://docs.lamin.ai/lamindb.branch) to record on, instead of the
     instance's current one, for example a draft branch that is reviewed and merged later. Templated; an
     empty rendered value means the default. On the flow init operator, it's the branch of the flow run.
-    Tasks in a `LaminDBFlow` default to their flow run's branch, and so do the records their function
-    saves, unless the task sets its own `lamindb_branch`. Standalone tasks use the instance's current
+    Tasks in a `LaminFlow` default to their flow run's branch, and so do the records their function
+    saves, unless the task sets its own `lamin_branch`. Standalone tasks use the instance's current
     branch unless they set one. With `connect=True`, it's the branch of the records the
     function saves.
 
     The DAG file's transform stays on the branch lamindb finds it on (by default `main`), so steps and
     later flow runs on other branches still find it by its source. Steps find their flow run on any
     branch. An unknown branch fails the task before anything is recorded, unless
-    `lamindb_create_branch` is set, and so do `archive` and `trash`. A retried flow init keeps its
+    `lamin_create_branch` is set, and so do `archive` and `trash`. A retried flow init keeps its
     run's branch and fails if it's given another one.
 
-`lamindb_create_branch` (tasks only)
-:   Create `lamindb_branch` if no branch has that name or uid, with the value as its name. Default
-    `False`; not templated, but can come from `default_args`. Needs `lamindb_branch`: without one
+`lamin_create_branch` (tasks only)
+:   Create `lamin_branch` if no branch has that name or uid, with the value as its name. Default
+    `False`; not templated, but can come from `default_args`. Needs `lamin_branch`: without one
     the DAG fails to parse, and a template that renders empty fails the task. Tracked and
-    `connect=True` tasks of `@task.lamindb_virtualenv` and `@task.lamindb_kubernetes` take it; a
-    `LaminDBFlow` doesn't.
+    `connect=True` tasks of `@task.lamin_virtualenv` and `@task.lamin_kubernetes` take it; a
+    `LaminFlow` doesn't.
 
-    The branch is created in the task's space: its `lamindb_space`, else (in a `LaminDBFlow`) the
+    The branch is created in the task's space: its `lamin_space`, else (in a `LaminFlow`) the
     flow run's, else lamindb's default space; with a description naming the DAG, run and task that
-    created it. Spaces are never created: `lamindb_space` must exist. lamindb keeps branch names
+    created it. Spaces are never created: `lamin_space` must exist. lamindb keeps branch names
     unique regardless of case, so a branch that differs only in case (`Feature-X` for `feature-x`)
     fails the task instead of being used. Tasks that create the same branch at once end up on one
     branch: the database lets one create it, and the others use it. If a task can't see the branch
     another one created (it's in a space the task has no access to), the task fails.
 
     ```python
-    @task.lamindb_virtualenv(lamindb_branch="ot-{{ ds_nodash }}", lamindb_create_branch=True)
+    @task.lamin_virtualenv(lamin_branch="ot-{{ ds_nodash }}", lamin_create_branch=True)
     def register(): ...
     ```
 
@@ -273,13 +273,13 @@ The lineage operators and decorators accept these arguments, also through a DAG'
 
     Templated: a mapped task can pin its own version, for example from an upstream task's XCom, and
     gets its own virtualenv (and cache entry) for it. A template is checked once rendered, before
-    anything is installed. A `LaminDBFlow` doesn't borrow the version of the tasks in it: pass its own
+    anything is installed. A `LaminFlow` doesn't borrow the version of the tasks in it: pass its own
     `lamindb_version`, or its lifecycle operators install the instance's version (the latest without a
     connection). In DAGs that render templates as native objects,
     keep versions strings: a number such as `2.10` renders as `2.1`.
 
     ```python
-    @task.lamindb_virtualenv(lamindb_version="{{ ti.xcom_pull(task_ids='pick_versions')[ti.map_index] }}")
+    @task.lamin_virtualenv(lamindb_version="{{ ti.xcom_pull(task_ids='pick_versions')[ti.map_index] }}")
     def process(sample: str) -> None: ...
 
 
@@ -294,11 +294,11 @@ for example from your own `requirements` or the pod's image, fails when it start
 A task can use another connection than the rest of the DAG, for example to run under another API key:
 
 ```python
-@task.lamindb_virtualenv(lamindb_conn_id="lamindb_curator")
+@task.lamin_virtualenv(lamin_conn_id="lamin_curator")
 def curate(data: dict) -> None: ...
 ```
 
-Task connections are owned by the task. In a `LaminDBFlow`, the tasks must use the same instance as
+Task connections are owned by the task. In a `LaminFlow`, the tasks must use the same instance as
 the scope's flow run; a scoped task that connects to another instance fails before it starts.
 Standalone tasks have no flow run to match.
 
@@ -309,11 +309,11 @@ are left out:
 
 - Arguments whose template reads an Airflow Variable or Connection, such as
   `"{{ var.value.lims_token }}"` or `{"auth": "Bearer {{ conn.lims.password }}"}`. Other templates,
-  such as `"{{ ds }}"` or `"{{ params.sample }}"`, are recorded. `lamindb_exclude_templated="all"`
+  such as `"{{ ds }}"` or `"{{ params.sample }}"`, are recorded. `lamin_exclude_templated="all"`
   leaves out every templated argument, and `"none"` records them.
 - Arguments that contain a secret Airflow masks in its logs, such as a Connection's password or a
   Variable with a sensitive name, wherever the value came from.
-- The parameters listed in `lamindb_exclude_params`, which may also name keys of `**kwargs`. Unknown
+- The parameters listed in `lamin_exclude_params`, which may also name keys of `**kwargs`. Unknown
   names fail when the DAG is parsed.
 - lamindb itself records parameters with sensitive names, such as `password`, `api_key` or
   `access_token`, as `***REDACTED***`. It matches whole words, so `tokenizer` is recorded as is.
@@ -323,10 +323,10 @@ are left out:
 The function still gets every argument unchanged. The check applies to the whole argument, so a
 secret anywhere inside a dict leaves out the dict. It looks at templates only: a secret that reaches
 the step another way, for example as the XCom of an upstream task that read it, is recorded unless you
-list its parameter in `lamindb_exclude_params`.
+list its parameter in `lamin_exclude_params`.
 
-```python title="tests/system/lamindb/example_lamindb_lineage.py"
---8<-- "tests/system/lamindb/example_lamindb_lineage.py:howto_lamindb_recorded_params"
+```python title="tests/system/lamin/example_lamin_lineage.py"
+--8<-- "tests/system/lamin/example_lamin_lineage.py:howto_lamin_recorded_params"
 ```
 
 Leaving an argument out of the lineage doesn't hide it elsewhere: Airflow shows rendered arguments in
@@ -339,7 +339,7 @@ A LaminDB task runs in one of three modes:
 
 | | Task run recorded | Parent flow run | Connected to the instance |
 |---|---|---|---|
-| default (`track=True`) | yes | only inside a `LaminDBFlow` | yes |
+| default (`track=True`) | yes | only inside a `LaminFlow` | yes |
 | `track=False, connect=True` | no | no | yes |
 | `track=False` | no | no | no: the plain `@task.virtualenv` or `@task.kubernetes` |
 
@@ -347,10 +347,10 @@ With `connect=True`, a task that only reads or writes records gets the same setu
 lineage: a virtualenv gets lamindb (see `lamindb_version`) and the connection's credentials, and both
 connect to the instance before the function runs. A pod connects with its own credentials, as for
 steps. The task may connect to another instance than a flow run in the DAG,
-for example one per mapped task through a templated `lamindb_instance`.
+for example one per mapped task through a templated `lamin_instance`.
 
-```python title="tests/system/lamindb/example_lamindb_lineage.py"
---8<-- "tests/system/lamindb/example_lamindb_lineage.py:howto_lamindb_connect_only"
+```python title="tests/system/lamin/example_lamin_lineage.py"
+--8<-- "tests/system/lamin/example_lamin_lineage.py:howto_lamin_connect_only"
 ```
 
 Plain `track=False` runs the function unchanged, and lamindb is not added to `requirements`.
@@ -359,21 +359,21 @@ Plain `track=False` runs the function unchanged, and lamindb is not added to `re
 
 Some deployments need to prepare the virtualenvs and pods beyond what the provider does, for example
 install a certificate bundle before lamindb connects, or pass more credentials. Subclass
-[`LaminDBSetup`][airflow.providers.lamindb.execution.setup.LaminDBSetup] in a module your Airflow
+[`LaminSetup`][airflow.providers.lamin.execution.setup.LaminSetup] in a module your Airflow
 installation can import:
 
-```python title="tests/system/lamindb/site_setup.py"
---8<-- "tests/system/lamindb/site_setup.py:howto_lamindb_setup_class"
+```python title="tests/system/lamin/site_setup.py"
+--8<-- "tests/system/lamin/site_setup.py:howto_lamin_setup_class"
 ```
 
 and name it in the provider's Airflow option, the same for DAG processors and workers:
 
 ```ini
-[lamindb]
+[lamin]
 setup_class = mycompany.airflow.SiteSetup
 ```
 
-or `AIRFLOW__LAMINDB__SETUP_CLASS=mycompany.airflow.SiteSetup`. Every LaminDB task then runs it, and
+or `AIRFLOW__LAMIN__SETUP_CLASS=mycompany.airflow.SiteSetup`. Every LaminDB task then runs it, and
 DAGs don't mention it. The class is loaded once per process; an import path that doesn't work fails
 the DAGs when they are parsed.
 
@@ -390,11 +390,11 @@ the DAGs when they are parsed.
   e.g. its `secrets`. If it fails in the flow finish task, that task logs it and still closes the flow
   run.
 - Tracked tasks, connect-only tasks and flow operators all run it, including the lifecycle operators
-  of a `LaminDBFlow`.
+  of a `LaminFlow`.
 
 ### Overriding it
 
-A `lamindb_setup` argument overrides the option; as with any argument, a task's own beats the DAG's
+A `lamin_setup` argument overrides the option; as with any argument, a task's own beats the DAG's
 `default_args`:
 
 ```python
@@ -403,20 +403,20 @@ class SequencingSetup(SiteSetup):  # extends the installation's setup
         return {**super().execution_env(context), "SEQ_TOKEN": Variable.get("seq_token")}
 
 
-with DAG("sequencing", default_args={"lamindb_setup": SequencingSetup()}):
+with DAG("sequencing", default_args={"lamin_setup": SequencingSetup()}):
     ...
 
 
-@task.lamindb_virtualenv(lamindb_setup=LaminDBSetup())  # opts out: the base class does nothing
+@task.lamin_virtualenv(lamin_setup=LaminSetup())  # opts out: the base class does nothing
 def plain_step() -> None: ...
 ```
 
-The lifecycle operators of a `LaminDBFlow` are configured by the scope, not by the tasks in it, so
-pass `lamindb_setup` to `LaminDBFlow(...)` when its init and finish need a setup other than the
+The lifecycle operators of a `LaminFlow` are configured by the scope, not by the tasks in it, so
+pass `lamin_setup` to `LaminFlow(...)` when its init and finish need a setup other than the
 installation's.
 
 Setups are the same when their class and `repr` are, so each task may create its own instance.
-`LaminDBSetup`'s `repr` names the class; a subclass that takes settings should include them in its
+`LaminSetup`'s `repr` names the class; a subclass that takes settings should include them in its
 `repr`, which Airflow also uses to store `default_args` in the serialized DAG.
 
 Keep deployment specifics, such as package indexes, cache paths and secret names, in your subclass.
@@ -426,7 +426,7 @@ Keep deployment specifics, such as package indexes, cache paths and secret names
 The decorators reuse Airflow's mechanism of shipping the function's source text and append a small
 wrapper that connects to the instance and records the outcome. In the virtualenv or pod, the task
 calls `ln.track()` with the DAG file's source and the function's entrypoint. The transform identity
-is the DAG's source file, not the function, with or without a `LaminDBFlow`; in a scope the task
+is the DAG's source file, not the function, with or without a `LaminFlow`; in a scope the task
 also passes `initiated_by_run=` the scope's flow run. Nothing is pickled by reference, and the remote
 environment only needs lamindb. Runs reference the Airflow task instance (by its log URL,
 `reference_type="airflow_task_instance"`, where one is available).
