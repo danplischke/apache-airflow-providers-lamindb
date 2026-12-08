@@ -796,7 +796,7 @@ wheels = [
 ]
 
 [[package]]
-name = "apache-airflow-providers-lamindb"
+name = "apache-airflow-providers-lamin"
 source = { editable = "." }
 dependencies = [
     { name = "apache-airflow", version = "3.3.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -820,7 +820,7 @@ k8s = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "apache-airflow-providers-lamindb", extra = ["k8s"] },
+    { name = "apache-airflow-providers-lamin", extra = ["k8s"] },
     { name = "lamindb" },
     { name = "mypy" },
     { name = "pytest" },
@@ -850,7 +850,7 @@ provides-extras = ["cncf-kubernetes", "k8s"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "apache-airflow-providers-lamindb", extras = ["k8s"] },
+    { name = "apache-airflow-providers-lamin", extras = ["k8s"] },
     { name = "lamindb", specifier = ">=2.11" },
     { name = "mypy", specifier = ">=1.15" },
     { name = "pytest", specifier = ">=8.3" },

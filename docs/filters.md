@@ -1,12 +1,12 @@
 # Filters
 
 Sensors, triggers and the hook select records with filters, for example "artifacts whose key starts
-with `raw/`". Build filters in Python with [`F`][airflow.providers.lamindb.client.filters.F] and the
-enums in [`airflow.providers.lamindb.client.filters`][airflow.providers.lamindb.client.filters], so that
+with `raw/`". Build filters in Python with [`F`][airflow.providers.lamin.client.filters.F] and the
+enums in [`airflow.providers.lamin.client.filters`][airflow.providers.lamin.client.filters], so that
 your IDE suggests the fields and operators and mistakes show up when the DAG is parsed:
 
 ```python
-from airflow.providers.lamindb.client.filters import ArtifactField, ArtifactKind, F
+from airflow.providers.lamin.client.filters import ArtifactField, ArtifactKind, F
 
 large_raw_datasets = (
     F(ArtifactField.KEY).startswith("raw/")
@@ -16,10 +16,10 @@ large_raw_datasets = (
 ```
 
 Pass the filter as `filter` to
-[`LaminDBRecordSensor`][airflow.providers.lamindb.sensors.records.LaminDBRecordSensor],
-[`LaminDBArtifactSensor`][airflow.providers.lamindb.sensors.records.LaminDBArtifactSensor],
-[`LaminDBRecordEventTrigger`][airflow.providers.lamindb.triggers.records.LaminDBRecordEventTrigger],
-[`LaminDBArtifactEventTrigger`][airflow.providers.lamindb.triggers.records.LaminDBArtifactEventTrigger]
+[`LaminRecordSensor`][airflow.providers.lamin.sensors.records.LaminRecordSensor],
+[`LaminArtifactSensor`][airflow.providers.lamin.sensors.records.LaminArtifactSensor],
+[`LaminRecordEventTrigger`][airflow.providers.lamin.triggers.records.LaminRecordEventTrigger],
+[`LaminArtifactEventTrigger`][airflow.providers.lamin.triggers.records.LaminArtifactEventTrigger]
 and to the hook's `query_records`. They convert it to the JSON form of the
 [LaminHub REST API](https://docs.lamin.ai/rest). Filters are always `FilterExpression`s; a plain
 dict raises a `TypeError`. To reuse a filter in the JSON form, for example from a config file, parse
@@ -49,8 +49,8 @@ There is a field enum for each core registry: `ArtifactField`, `CollectionField`
 `UserField`. The enums list the fields of LaminDB 2.11; use strings for other fields, for example of
 `bionty` registries: `F("ontology_id")`.
 
-`LaminDBRegistry` lists the registries for the `registry` argument, for example
-`LaminDBRegistry.RUN` (`"core.run"`) or `LaminDBRegistry.BIONTY_CELL_TYPE`
+`LaminRegistry` lists the registries for the `registry` argument, for example
+`LaminRegistry.RUN` (`"core.run"`) or `LaminRegistry.BIONTY_CELL_TYPE`
 (`"bionty.celltype"`).
 
 Relations
@@ -93,7 +93,7 @@ Combine filters with `&` (and) and `|` (or), or with `And(...)` and `Or(...)`. P
 `&` and `|` before comparisons, so wrap comparisons in parentheses:
 
 ```python
-from airflow.providers.lamindb.client.filters import And, ArtifactField, F, Or
+from airflow.providers.lamin.client.filters import And, ArtifactField, F, Or
 
 csv_or_parquet = (F(ArtifactField.SUFFIX) == ".csv") | (F(ArtifactField.SUFFIX) == ".parquet")
 same = Or(F(ArtifactField.SUFFIX) == ".csv", F(ArtifactField.SUFFIX) == ".parquet")

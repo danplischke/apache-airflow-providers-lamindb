@@ -1,10 +1,10 @@
 [project]
-site_name = "apache-airflow-providers-lamindb"
+site_name = "apache-airflow-providers-lamin"
 site_description = "Apache Airflow provider for LaminDB: tracked tasks, optional DAG-run flows, and DAGs triggered by LaminHub events."
 site_author = "Dan Plischke, Andreas Poehlmann"
-site_url = "https://danplischke.github.io/apache-airflow-providers-lamindb/"
-repo_url = "https://github.com/danplischke/apache-airflow-providers-lamindb"
-repo_name = "danplischke/apache-airflow-providers-lamindb"
+site_url = "https://danplischke.github.io/apache-airflow-providers-lamin/"
+repo_url = "https://github.com/danplischke/apache-airflow-providers-lamin"
+repo_name = "danplischke/apache-airflow-providers-lamin"
 edit_uri = "edit/main/docs/"
 copyright = """
 Copyright &copy; Dan Plischke and Andreas Poehlmann. Licensed under the MIT License.<br>
@@ -19,7 +19,7 @@ nav = [
   ] },
   { "Guides" = [
     { "Connection types" = [
-      { "LaminDB Connection" = "connections/lamindb.md" },
+      { "Lamin Connection" = "connections/lamin.md" },
     ] },
     { "Lineage" = "lineage.md" },
     { "Triggers" = "triggers.md" },
@@ -30,11 +30,11 @@ nav = [
     { "Python API" = "api.md" },
   ] },
   { "Resources" = [
-    { "PyPI Repository" = "https://pypi.org/project/apache-airflow-providers-lamindb/" },
+    { "PyPI Repository" = "https://pypi.org/project/apache-airflow-providers-lamin/" },
     { "LaminDB" = "https://docs.lamin.ai/" },
   ] },
   { "Commits" = [
-    { "Detailed list of commits" = "https://github.com/danplischke/apache-airflow-providers-lamindb/commits/main/" },
+    { "Detailed list of commits" = "https://github.com/danplischke/apache-airflow-providers-lamin/commits/main/" },
   ] },
 ]
 
@@ -85,20 +85,20 @@ toggle.name = "Switch to light mode"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
-link = "https://github.com/danplischke/apache-airflow-providers-lamindb"
+link = "https://github.com/danplischke/apache-airflow-providers-lamin"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/python"
-link = "https://pypi.org/project/apache-airflow-providers-lamindb/"
+link = "https://pypi.org/project/apache-airflow-providers-lamin/"
 
 [project.plugins.llmstxt]
 full_output = "llms-full.txt"
 markdown_description = """
 Apache Airflow 3 provider for [LaminDB](https://lamin.ai). It records tasks as LaminDB runs, optionally grouped
-under DAG-run flow runs with `LaminDBFlow`, with lamindb running in a virtualenv (`@task.lamindb_virtualenv`) or a Kubernetes pod
-(`@task.lamindb_kubernetes`), never on the worker. Event triggers schedule DAGs on artifacts, records and branches
+under DAG-run flow runs with `LaminFlow`, with lamindb running in a virtualenv (`@task.lamin_virtualenv`) or a Kubernetes pod
+(`@task.lamin_kubernetes`), never on the worker. Event triggers schedule DAGs on artifacts, records and branches
 changing in a LaminHub-hosted instance, and deferrable sensors wait for them inside a DAG. Install with
-`pip install apache-airflow-providers-lamindb` (add the `[k8s]` extra for `@task.lamindb_kubernetes`); it needs
+`pip install apache-airflow-providers-lamin` (add the `[k8s]` extra for `@task.lamin_kubernetes`); it needs
 Apache Airflow 3.3.0 or newer and lamindb 2.8.1 or newer.
 """
 
@@ -108,14 +108,14 @@ Basics = [
   { "changelog.md" = "Changes per release" },
 ]
 Guides = [
-  { "connections/lamindb.md" = "The lamindb connection type: API key, instance, LaminHub API URL, cache directory, templated connection ids" },
-  { "lineage.md" = "Tracked tasks and optional flow scopes: @task.lamindb_virtualenv, @task.lamindb_kubernetes, LaminDBFlow, the flow operators, migration from auto_flow, settings, limitations" },
+  { "connections/lamin.md" = "The lamindb connection type: API key, instance, LaminHub API URL, cache directory, templated connection ids" },
+  { "lineage.md" = "Tracked tasks and optional flow scopes: @task.lamin_virtualenv, @task.lamin_kubernetes, LaminFlow, the flow operators, migration from auto_flow, settings, limitations" },
   { "triggers.md" = "Event-driven scheduling on artifacts, records and branches, delivery guarantees, cursor stores, event payloads" },
-  { "sensors.md" = "Deferrable sensors for branches, records and artifacts, and LaminDBHook" },
+  { "sensors.md" = "Deferrable sensors for branches, records and artifacts, and LaminHook" },
   { "filters.md" = "Building LaminHub REST filters with F, the field enums and the operators" },
 ]
 Optional = [
-  { "api.md" = "Python API reference of LaminDBFlow, the operators, decorators, triggers, sensors, hook, filters and enums" },
+  { "api.md" = "Python API reference of LaminFlow, the operators, decorators, triggers, sensors, hook, filters and enums" },
 ]
 
 [project.plugins.mkdocstrings.handlers.python]

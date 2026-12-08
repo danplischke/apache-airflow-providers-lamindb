@@ -61,7 +61,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           ls dist/
-          test -f "dist/apache_airflow_providers_lamindb-${TAG#v}-py3-none-any.whl"
+          test -f "dist/apache_airflow_providers_lamin-${TAG#v}-py3-none-any.whl"
 
       - name: Check package
         # twine < 7 rejects newer Metadata-Version values that PyPI accepts.
@@ -83,7 +83,7 @@ jobs:
     # must match the trusted publisher on PyPI
     environment:
       name: pypi
-      url: https://pypi.org/p/apache-airflow-providers-lamindb
+      url: https://pypi.org/p/apache-airflow-providers-lamin
     permissions:
       id-token: write
     steps:

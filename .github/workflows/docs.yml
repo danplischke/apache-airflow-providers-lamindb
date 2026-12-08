@@ -35,7 +35,7 @@ jobs:
         run: |
           if [ "$EVENT" != pull_request ]; then echo "docs=true" | tee -a "$GITHUB_OUTPUT"; exit 0; fi
           # src/ feeds the API reference; the example DAGs are included as snippets
-          pattern='^(docs/|zensical\.toml$|src/|tests/system/lamindb/example_|pyproject\.toml$|uv\.lock$|\.github/workflows/docs\.yml$)'
+          pattern='^(docs/|zensical\.toml$|src/|tests/system/lamin/example_|pyproject\.toml$|uv\.lock$|\.github/workflows/docs\.yml$)'
           git diff --name-only HEAD^1 HEAD | grep -qE "$pattern" && docs=true || docs=false
           echo "docs=$docs" | tee -a "$GITHUB_OUTPUT"
 

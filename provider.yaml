@@ -1,6 +1,6 @@
 ---
-package-name: apache-airflow-providers-lamindb
-name: LaminDB
+package-name: apache-airflow-providers-lamin
+name: Lamin
 description: |
     `LaminDB <https://lamin.ai/>`__ lineage for DAG runs and event-driven scheduling via the LaminHub REST API.
 
@@ -12,37 +12,37 @@ versions:
   - 0.0.1
 
 integrations:
-  - integration-name: LaminDB
+  - integration-name: Lamin
     external-doc-url: https://docs.lamin.ai/
     tags: [service, software]
 
 operators:
-  - integration-name: LaminDB
+  - integration-name: Lamin
     python-modules:
-      - airflow.providers.lamindb.operators.flow
+      - airflow.providers.lamin.operators.flow
 
 hooks:
-  - integration-name: LaminDB
+  - integration-name: Lamin
     python-modules:
-      - airflow.providers.lamindb.hooks.lamindb
+      - airflow.providers.lamin.hooks.lamin
 
 triggers:
-  - integration-name: LaminDB
+  - integration-name: Lamin
     python-modules:
-      - airflow.providers.lamindb.triggers.base
-      - airflow.providers.lamindb.triggers.records
-      - airflow.providers.lamindb.triggers.branches
+      - airflow.providers.lamin.triggers.base
+      - airflow.providers.lamin.triggers.records
+      - airflow.providers.lamin.triggers.branches
 
 sensors:
-  - integration-name: LaminDB
+  - integration-name: Lamin
     python-modules:
-      - airflow.providers.lamindb.sensors.records
-      - airflow.providers.lamindb.sensors.branches
+      - airflow.providers.lamin.sensors.records
+      - airflow.providers.lamin.sensors.branches
 
 connection-types:
-  - hook-class-name: airflow.providers.lamindb.hooks.lamindb.LaminDBHook
-    hook-name: "LaminDB"
-    connection-type: lamindb
+  - hook-class-name: airflow.providers.lamin.hooks.lamin.LaminHook
+    hook-name: "Lamin"
+    connection-type: lamin
     conn-fields:
       instance:
         label: Instance
@@ -77,21 +77,21 @@ connection-types:
         cache_dir: /shared/lamindb-cache
 
 task-decorators:
-  - name: lamindb_virtualenv
-    class-name: airflow.providers.lamindb.decorators.python_virtualenv.lamindb_virtualenv_task
-  - name: lamindb_kubernetes
-    class-name: airflow.providers.lamindb.decorators.kubernetes.lamindb_kubernetes_task
+  - name: lamin_virtualenv
+    class-name: airflow.providers.lamin.decorators.python_virtualenv.lamin_virtualenv_task
+  - name: lamin_kubernetes
+    class-name: airflow.providers.lamin.decorators.kubernetes.lamin_kubernetes_task
 
 config:
-  lamindb:
-    description: Settings of the LaminDB provider.
+  lamin:
+    description: Settings of the Lamin provider.
     options:
       setup_class:
         description: |
-          Import path of a ``LaminDBSetup`` subclass that prepares the
-          virtualenvs and pods of all LaminDB tasks: bootstrap code before
+          Import path of a ``LaminSetup`` subclass that prepares the
+          virtualenvs and pods of all Lamin tasks: bootstrap code before
           lamindb is imported, and environment variables resolved when a task
-          runs. A ``lamindb_setup`` argument, also in a DAG's ``default_args``,
+          runs. A ``lamin_setup`` argument, also in a DAG's ``default_args``,
           overrides it. Empty for none.
         version_added: ~
         type: string

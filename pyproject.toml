@@ -3,7 +3,7 @@ requires = ["hatchling>=1.30", "hatch-vcs>=0.5"]
 build-backend = "hatchling.build"
 
 [project]
-name = "apache-airflow-providers-lamindb"
+name = "apache-airflow-providers-lamin"
 dynamic = ["version"]
 description = "Apache Airflow provider for LaminDB: track DAG runs as flows and tasks as steps, and trigger DAGs on LaminHub events."
 readme = "README.md"
@@ -13,7 +13,7 @@ authors = [
     { name = "Dan Plischke" },
     { name = "Andreas Poehlmann" },
 ]
-keywords = ["airflow-provider", "lamindb", "laminhub", "airflow", "integration"]
+keywords = ["airflow-provider", "lamin", "lamindb", "laminhub", "airflow", "integration"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
@@ -54,7 +54,7 @@ k8s = [
 
 [dependency-groups]
 dev = [
-    "apache-airflow-providers-lamindb[k8s]",
+    "apache-airflow-providers-lamin[k8s]",
     # integration and system tests run lamindb against a throwaway instance
     "lamindb>=2.11",
     "mypy>=1.15",
@@ -72,20 +72,20 @@ docs = [
 ]
 
 [project.urls]
-"Documentation" = "https://danplischke.github.io/apache-airflow-providers-lamindb/"
-"Changelog" = "https://danplischke.github.io/apache-airflow-providers-lamindb/changelog/"
-"Source Code" = "https://github.com/danplischke/apache-airflow-providers-lamindb"
-"Bug Tracker" = "https://github.com/danplischke/apache-airflow-providers-lamindb/issues"
+"Documentation" = "https://danplischke.github.io/apache-airflow-providers-lamin/"
+"Changelog" = "https://danplischke.github.io/apache-airflow-providers-lamin/changelog/"
+"Source Code" = "https://github.com/danplischke/apache-airflow-providers-lamin"
+"Bug Tracker" = "https://github.com/danplischke/apache-airflow-providers-lamin/issues"
 
 [project.entry-points."apache_airflow_provider"]
-provider_info = "airflow.providers.lamindb.get_provider_info:get_provider_info"
+provider_info = "airflow.providers.lamin.get_provider_info:get_provider_info"
 
 [tool.hatch.version]
 source = "vcs"
 fallback-version = "0.0.0"
 
 [tool.hatch.build.targets.wheel]
-only-include = ["src/airflow/providers/lamindb"]
+only-include = ["src/airflow/providers/lamin"]
 sources = ["src"]
 
 [tool.hatch.build.targets.sdist]
@@ -125,10 +125,10 @@ ignore = ["RUF012", "TC003"]
 "src/airflow/__init__.py" = ["I002"]
 "src/airflow/providers/__init__.py" = ["I002"]
 # shipped as source to virtualenvs and pods; only stdlib and lamindb imports allowed
-"src/airflow/providers/lamindb/execution/runtime.py" = ["I002"]
+"src/airflow/providers/lamin/execution/runtime.py" = ["I002"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["airflow.providers.lamindb", "unit"]
+known-first-party = ["airflow.providers.lamin", "unit"]
 required-imports = ["from __future__ import annotations"]
 
 [tool.ruff.lint.flake8-type-checking]
