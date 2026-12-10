@@ -140,6 +140,14 @@ class LaminDBRecordEventTrigger(LaminDBDbWriteEventTrigger):
             isinstance(self.cursor_store, RecordCursorStore)
             and self.cursor_store.reference_type is None
             and normalize_registry_name(self.cursor_store.registry) == normalize_registry_name(self.registry)
+            and (
+                (self.cursor_store.instance is None and self.cursor_store.lamindb_conn_id is None)
+                or (
+                    self.cursor_store.instance == self.instance
+                    and self.instance is not None
+                    and self.cursor_store.lamindb_conn_id in (None, self.lamindb_conn_id)
+                )
+            )
         ):
             raise ValueError(
                 "This trigger stores its cursor in the registry it watches, so it needs a "

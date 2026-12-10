@@ -210,7 +210,10 @@ class LaminDBDbWriteEventTrigger(BaseEventTrigger):
                     )
                 await asyncio.sleep(delay)
         finally:
-            await hook.aclose()
+            try:
+                await cursor_store.aclose()
+            finally:
+                await hook.aclose()
 
     async def _commit_pending(
         self, cursor_store: CursorBackend, pending: deque[tuple[int, float]], instance_id: str

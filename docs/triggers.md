@@ -77,14 +77,16 @@ more events after a crash.
     store and keeps its cursor in memory only.
 
 `RecordCursorStore()`
-:   In a record of the watched instance, one per trigger. By default it's a `core.record` on `main`,
+:   In a record of a LaminDB instance (the watched instance by default, or another instance via
+    `instance` / `lamindb_conn_id`), one per trigger. By default it's a `core.record` on `main`,
     named after the trigger's state key and grouped under the record type `Airflow trigger cursors`.
     The cursor is in the record's `extra_data`, and the description says which trigger it belongs to.
     Use it for triggers outside an `AssetWatcher`, or to keep cursors when Airflow's metadata
     database is reset. Keep in mind:
 
-    - The connection's API key needs write access to the instance, in the cursor records' space. The
-      record type and record are created on the first save.
+    - The cursor store connection's API key needs write access to the target instance, in the cursor
+      records' space. Pointing `instance` at a dedicated instance lets triggers watch read-only
+      instances without writing to them. The record type and record are created on the first save.
     - Each save is a database write, so it appears in the instance's history and write log. Triggers
       for artifacts, branches and other registries never see it. `LaminDBRecordEventTrigger` skips
       cursor records in the registry it watches: it doesn't report them, and it doesn't save its cursor
@@ -98,6 +100,13 @@ more events after a crash.
 Configure the cursor record with the arguments of
 [`RecordCursorStore`][airflow.providers.lamindb.triggers.cursors.RecordCursorStore], all keyword-only
 and optional:
+
+`instance` (default `None`: the watched instance)
+:   LaminDB instance `owner/name` where cursor records are stored. When `lamindb_conn_id` is set and
+    `instance` is `None`, the connection's configured instance is used.
+
+`lamindb_conn_id` (default `None`: the trigger's connection)
+:   Airflow connection of type `lamindb` used to read and write cursor records.
 
 `registry` (default `core.record`)
 :   Registry of the cursor records. It needs the fields `name`, `branch`, `space` and the
