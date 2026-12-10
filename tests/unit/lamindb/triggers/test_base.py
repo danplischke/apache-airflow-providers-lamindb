@@ -301,6 +301,8 @@ class TestSerialization:
             "cursor_store": {
                 "type": "record",
                 "commit_delay": 1,
+                "instance": None,
+                "lamindb_conn_id": None,
                 "registry": "core.record",
                 "field": "extra_data",
                 "record_type": None,

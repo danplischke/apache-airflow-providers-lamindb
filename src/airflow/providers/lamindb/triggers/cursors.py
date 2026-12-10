@@ -1,8 +1,9 @@
 """Where the event triggers keep the id of the last processed database write.
 
 Pass a trigger ``cursor_store=AssetCursorStore()`` (the default) to keep it in the watched asset's
-Airflow asset state store, or ``cursor_store=RecordCursorStore()`` to keep it in a record of the
-watched instance itself.
+Airflow asset state store, or ``cursor_store=RecordCursorStore()`` to keep it in a record of a
+LaminDB instance (the watched instance by default, or another instance via ``instance`` /
+``lamindb_conn_id``).
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ import json
 import logging
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, fields
-from typing import TYPE_CHECKING, Any, ClassVar, Protocol
+from typing import Any, ClassVar, Protocol
 
 from pydantic import ValidationError
 
@@ -19,10 +20,8 @@ from airflow.providers.lamindb.client.branches import SPECIAL_BRANCH_IDS
 from airflow.providers.lamindb.client.enums import SpaceField
 from airflow.providers.lamindb.client.filters import And, F
 from airflow.providers.lamindb.exceptions import LaminDBApiError
+from airflow.providers.lamindb.hooks.lamindb import LaminDBHook
 from airflow.providers.lamindb.triggers.events import CursorValue
-
-if TYPE_CHECKING:
-    from airflow.providers.lamindb.hooks.lamindb import LaminDBHook
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +42,8 @@ class CursorBackend(Protocol):
     async def load(self, instance_id: str) -> int | None: ...
 
     async def save(self, cursor: int, instance_id: str) -> None: ...
+
+    async def aclose(self) -> None: ...
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -109,13 +110,22 @@ class AssetCursorStore(CursorStore):
 
 @dataclass(frozen=True, kw_only=True)
 class RecordCursorStore(CursorStore):
-    """Keep the cursor in a record of the watched instance; needs write access to the instance.
+    """Keep the cursor in a LaminDB record; needs write access to the target instance.
+
+    By default the cursor is stored in the watched instance itself; pass ``instance`` and/or
+    ``lamindb_conn_id`` to keep cursors in another LaminDB instance (for example a dedicated
+    operations instance so watched instances only need read access).
 
     The defaults keep each trigger's cursor in its own ``core.record`` on ``main``, grouped under the
     record type ``Airflow trigger cursors``. The record and its type are created on the first save.
     Deleting the record resets the cursor when the trigger restarts; a running trigger creates the
     record again on its next save.
 
+    :param instance: LaminDB instance ``owner/name`` where cursor records are stored; ``None``
+        uses the watched instance (or the instance configured on ``lamindb_conn_id`` when a
+        separate connection is specified).
+    :param lamindb_conn_id: Airflow connection of type ``lamindb`` used to write cursor records;
+        ``None`` reuses the trigger's connection.
     :param registry: Registry of the cursor records. It needs the fields ``name``, ``branch``,
         ``space`` and ``field``, plus ``reference_type`` and ``type``/``is_type`` unless those are
         disabled below.
@@ -125,7 +135,7 @@ class RecordCursorStore(CursorStore):
     :param reference_type: Marker in ``reference_type`` that identifies cursor records, so that
         record triggers on ``registry`` can skip them; ``None`` for no marker. Then such triggers
         report the cursor records like any other record. A record trigger watching ``registry``
-        itself needs a marker, so it rejects ``None``.
+        on the same instance needs a marker, so it rejects ``None``.
     :param branch: Branch (name or id) of the cursor records and their type.
     :param space: Space (name or id) of the cursor records and their type, e.g. a restricted space
         that only the Airflow API key can write to; ``None`` for LaminHub's default space.
@@ -137,6 +147,8 @@ class RecordCursorStore(CursorStore):
 
     store_type: ClassVar[str] = "record"
 
+    instance: str | None = None
+    lamindb_conn_id: str | None = None
     registry: str = "core.record"
     field: str = "extra_data"
     record_type: str | None = CURSOR_RECORD_TYPE_NAME
@@ -147,7 +159,18 @@ class RecordCursorStore(CursorStore):
     description: str | None = None
 
     def open(self, *, hook: LaminDBHook, asset_state_store: Any, key: str, description: str) -> CursorBackend:
-        return _RecordCursor(hook, self, key, description)
+        if self.instance is None and self.lamindb_conn_id is None:
+            return _RecordCursor(hook, self, key, description, owns_hook=False)
+        cursor_hook = LaminDBHook(
+            lamindb_conn_id=(
+                self.lamindb_conn_id if self.lamindb_conn_id is not None else hook.lamindb_conn_id
+            ),
+            instance=self.instance,
+            timeout=hook.timeout,
+            retries=hook.retries,
+            retry_backoff=hook.retry_backoff,
+        )
+        return _RecordCursor(cursor_hook, self, key, description, owns_hook=True)
 
 
 def _cursor_value(cursor: int, instance_id: str) -> dict[str, Any]:
@@ -220,19 +243,35 @@ class _AssetCursor:
         for accessor in self._accessors:
             await accessor.aset(self.key, value.copy())
 
+    async def aclose(self) -> None:
+        return None
+
 
 class _RecordCursor:
-    """The cursor in a record of the watched instance, as configured by [`RecordCursorStore`][]."""
+    """The cursor in a LaminDB record, as configured by [`RecordCursorStore`][]."""
 
     is_persistent = True
 
-    def __init__(self, hook: LaminDBHook, settings: RecordCursorStore, key: str, description: str) -> None:
+    def __init__(
+        self,
+        hook: LaminDBHook,
+        settings: RecordCursorStore,
+        key: str,
+        description: str,
+        *,
+        owns_hook: bool = False,
+    ) -> None:
         self.hook = hook
         self.settings = settings
         self.name = settings.name or key
         self.description = settings.description or description
+        self._owns_hook = owns_hook
         self._uid: str | None = None
         self._scope: dict[str, int] | None = None
+
+    async def aclose(self) -> None:
+        if self._owns_hook:
+            await self.hook.aclose()
 
     async def _get_scope(self) -> dict[str, int]:
         """The branch and space ids of the cursor records, resolved once."""
@@ -279,7 +318,7 @@ class _RecordCursor:
             found = await self._insert(
                 {
                     "name": record_type,
-                    "description": "Cursors of Airflow triggers watching this instance's database writes.",
+                    "description": "Cursors of Airflow triggers watching LaminDB database writes.",
                 },
                 is_type=True,
             )

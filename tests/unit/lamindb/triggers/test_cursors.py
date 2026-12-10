@@ -286,3 +286,95 @@ class TestRecordCursorStoreSettings:
             CursorStore.coerce("lamindb")
         with pytest.raises(TypeError):
             RecordCursorStore("core.record")  # keyword-only
+
+    async def test_separate_instance_and_connection_uses_dedicated_hook(self, monkeypatch):
+        from airflow.providers.lamindb.hooks.lamindb import LaminDBHook
+        from airflow.providers.lamindb.triggers import cursors as cursors_mod
+
+        created: list[dict[str, Any]] = []
+        cursor_hook = FakeHook()
+
+        def fake_hook_factory(**kwargs: Any) -> FakeHook:
+            created.append(kwargs)
+            return cursor_hook
+
+        monkeypatch.setattr(cursors_mod, "LaminDBHook", fake_hook_factory)
+
+        watched_hook = LaminDBHook(
+            lamindb_conn_id="conn_watch",
+            instance="org/watched",
+            timeout=12.0,
+            retries=5,
+            retry_backoff=2.0,
+        )
+
+        # instance only: inherits trigger connection and HTTP settings
+        store = RecordCursorStore(instance="org/cursors")
+        backend = store.open(hook=watched_hook, asset_state_store=None, key="k", description="d")
+        await backend.save(42, INSTANCE.id)
+        assert await backend.load(INSTANCE.id) == 42
+        assert created == [
+            {
+                "lamindb_conn_id": "conn_watch",
+                "instance": "org/cursors",
+                "timeout": 12.0,
+                "retries": 5,
+                "retry_backoff": 2.0,
+            }
+        ]
+        assert not cursor_hook.closed
+        await backend.aclose()
+        assert cursor_hook.closed
+
+        # lamindb_conn_id only: passes instance=None so the connection's own instance is used
+        created.clear()
+        cursor_hook.closed = False
+        store_conn = RecordCursorStore(lamindb_conn_id="conn_cursors")
+        backend_conn = store_conn.open(hook=watched_hook, asset_state_store=None, key="k", description="d")
+        assert created == [
+            {
+                "lamindb_conn_id": "conn_cursors",
+                "instance": None,
+                "timeout": 12.0,
+                "retries": 5,
+                "retry_backoff": 2.0,
+            }
+        ]
+        await backend_conn.aclose()
+        assert cursor_hook.closed
+
+    async def test_default_record_cursor_does_not_close_shared_hook(self):
+        hook = FakeHook()
+        backend = lamindb_cursor(hook, DEFAULTS, "k", "")
+        await backend.aclose()
+        assert not hook.closed
+
+    def test_instance_and_conn_id_round_trip_serialization(self):
+        settings = RecordCursorStore(instance="pfizer/ifox", lamindb_conn_id="lamindb_ops", space="IFOX")
+        assert CursorStore.coerce(settings.serialize()) == settings
+
+    def test_record_trigger_allows_no_reference_type_on_different_cursor_instance(self):
+        from airflow.providers.lamindb.triggers.records import LaminDBRecordEventTrigger
+
+        # Same instance + same registry + reference_type=None is rejected
+        with pytest.raises(ValueError, match="reference_type"):
+            LaminDBRecordEventTrigger(
+                "core.record",
+                instance="pfizer/genetics",
+                cursor_store=RecordCursorStore(reference_type=None),
+            )
+        with pytest.raises(ValueError, match="reference_type"):
+            LaminDBRecordEventTrigger(
+                "core.record",
+                instance="pfizer/genetics",
+                cursor_store=RecordCursorStore(instance="pfizer/genetics", reference_type=None),
+            )
+
+        # Different instance + same registry + reference_type=None is allowed
+        trigger = LaminDBRecordEventTrigger(
+            "core.record",
+            instance="pfizer/genetics",
+            cursor_store=RecordCursorStore(instance="pfizer/ifox", reference_type=None),
+        )
+        assert isinstance(trigger.cursor_store, RecordCursorStore)
+        assert trigger.cursor_store.instance == "pfizer/ifox"
