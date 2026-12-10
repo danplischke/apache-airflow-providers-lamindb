@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.4
+
+- `RecordCursorStore` accepts `instance` and `lamindb_conn_id` to store trigger cursors in a
+  different LaminDB instance than the one being watched (for example, a dedicated operations
+  instance so watched instances only need read access). See [triggers](triggers.md).
+
 ## 0.0.3
 
 - `@task.lamindb_virtualenv` and `@task.lamindb_kubernetes` take `lamindb_create_branch`: with it,
